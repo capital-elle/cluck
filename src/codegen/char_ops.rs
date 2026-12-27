@@ -1,11 +1,11 @@
 //! Inline code for the `char` operations (Appendix II, section 5).
 
-use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
 use inkwell::IntPredicate;
+use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
 
+use super::CodeGenContext;
 use super::error::CodeGenError;
 use super::outcome::raise_if;
-use super::CodeGenContext;
 use crate::semantic::builtins::CharOp;
 
 pub fn emit_char_op<'ctx>(

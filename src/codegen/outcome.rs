@@ -6,14 +6,14 @@
 
 use std::collections::HashSet;
 
+use inkwell::AddressSpace;
 use inkwell::types::{BasicMetadataTypeEnum, BasicTypeEnum};
 use inkwell::values::{
     BasicMetadataValueEnum, BasicValueEnum, FunctionValue, IntValue, PointerValue,
 };
-use inkwell::AddressSpace;
 
 use super::error::CodeGenError;
-use super::expression::{codegen_string_literal, UNDESUGARED_OPERATOR_ERROR};
+use super::expression::{UNDESUGARED_OPERATOR_ERROR, codegen_string_literal};
 use super::for_loop::Destination;
 use super::typespec::LLVMTypes;
 use super::{CodeGenContext, HandlerBinding, HandlerTarget};

@@ -4,13 +4,12 @@
 use crate::lex::{Token, TokenStream};
 
 use super::{
-    ast,
+    ListDelimiter, ParseError, SyntaxExpectation, ast,
     body::parse_body,
     cover,
     expression::{parse_expression, try_parse_primary},
     parse_comma_list, parse_parenthesized_list,
     typespec::{parse_decl, parse_identifier, parse_typespec},
-    ListDelimiter, ParseError, SyntaxExpectation,
 };
 
 /// Parse a single statement from the token stream, returning `None` at end of block.
@@ -600,7 +599,7 @@ mod tests {
     use crate::lex::token::lex_src_or_die;
     use crate::lex::{Token, TokenStream};
     use crate::parser::ast::{Expression, Primary, Statement};
-    use crate::parser::{parse_module, ParseError, SyntaxExpectation};
+    use crate::parser::{ParseError, SyntaxExpectation, parse_module};
     use crate::testing::utils::spanned_stream;
 
     #[test]
@@ -613,8 +612,7 @@ mod tests {
 
     #[test]
     fn elseif_branches_keep_their_condition_spans_and_else_order() {
-        let source =
-            "if a then return(1) elseif bb then return(2) elseif ccc then return(3) else return(4) end";
+        let source = "if a then return(1) elseif bb then return(2) elseif ccc then return(3) else return(4) end";
         let statement = parse_statement(&mut spanned_stream(source))
             .expect("if statement should parse")
             .expect("statement should be present");

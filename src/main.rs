@@ -1,5 +1,5 @@
 use clap::{Parser, Subcommand};
-use cluck::{driver, link::LinkOptions, Cli};
+use cluck::{Cli, driver, link::LinkOptions};
 use std::path::PathBuf;
 
 #[derive(Parser)]

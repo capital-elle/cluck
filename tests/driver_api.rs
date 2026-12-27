@@ -1,4 +1,4 @@
-use cluck::{driver, Cli};
+use cluck::{Cli, driver};
 use std::fs;
 
 #[test]
@@ -73,11 +73,13 @@ fn compilation_errors_do_not_return_a_partial_report() {
         "broken = proc() returns (int)\nreturn (missing)\nend broken\n",
     )
     .unwrap();
-    assert!(driver::compile(&Cli {
-        files: vec![good, bad],
-        ..Cli::default()
-    })
-    .is_err());
+    assert!(
+        driver::compile(&Cli {
+            files: vec![good, bad],
+            ..Cli::default()
+        })
+        .is_err()
+    );
 }
 
 #[test]
@@ -108,10 +110,12 @@ fn specification_constants_can_name_routines_from_later_files() {
     let helper = dir.path().join("helper.clu");
     fs::write(&spec, "f = helper\nexternal = proc()\nend external\n").unwrap();
     fs::write(&helper, "helper = proc()\nend helper\n").unwrap();
-    assert!(driver::compile(&Cli {
-        files: vec![spec, helper],
-        no_write: true,
-        ..Cli::default()
-    })
-    .is_ok());
+    assert!(
+        driver::compile(&Cli {
+            files: vec![spec, helper],
+            no_write: true,
+            ..Cli::default()
+        })
+        .is_ok()
+    );
 }

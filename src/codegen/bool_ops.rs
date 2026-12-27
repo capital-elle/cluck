@@ -1,10 +1,10 @@
 //! Inline code for the `bool` operations (Appendix II, section 2).
 
-use inkwell::values::{AnyValue, AnyValueEnum};
 use inkwell::IntPredicate;
+use inkwell::values::{AnyValue, AnyValueEnum};
 
-use super::error::CodeGenError;
 use super::CodeGenContext;
+use super::error::CodeGenError;
 use crate::semantic::builtins::BoolOp;
 
 pub fn emit_bool_op<'ctx>(

@@ -3,15 +3,15 @@
 //! An `any` is a pointer to a box in libcluck that holds the object as a word, along with the
 //! descriptor of its type. Making the box allocates, so every conversion can signal `failure`.
 
-use inkwell::values::{AnyValue, BasicValueEnum};
 use inkwell::AddressSpace;
+use inkwell::values::{AnyValue, BasicValueEnum};
 
+use super::CodeGenContext;
 use super::builtin::encode_word;
 use super::error::CodeGenError;
 use super::instance::type_descriptor;
 use super::outcome::{call_routine, load_slot, routine_type};
 use super::statement::evaluate;
-use super::CodeGenContext;
 use crate::semantic::sem_tree::{Expression, TypeSpec, TypedExpression};
 
 /// Whether a value of type `from` can be assigned to a variable of type `to` (CLU §9.1).

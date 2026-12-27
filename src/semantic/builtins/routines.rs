@@ -1,6 +1,6 @@
 use super::{
-    identity_ops, BuiltinType, Implementation, OpType, Operation, CHAR, ELEM, INT, INTS, OWNER,
-    STRING,
+    BuiltinType, CHAR, ELEM, INT, INTS, Implementation, OWNER, OpType, Operation, STRING,
+    identity_ops,
 };
 
 pub(super) static PROCEDURE_OPS: &[Operation] = &identity_ops(BuiltinType::Procedure);

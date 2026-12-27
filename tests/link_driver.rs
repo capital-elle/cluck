@@ -53,14 +53,18 @@ fn driver_receives_paths_with_spaces_and_reports_failures() {
     assert_eq!(args[args.len() - 3], "-custom");
     assert_eq!(args[0], runtime.join("input.clu.o").to_str().unwrap());
     assert_eq!(args[1], runtime.join("libcluck.a").to_str().unwrap());
-    assert!(!args
-        .iter()
-        .any(|arg| *arg == "-lgc" || arg.ends_with("libgc.a")));
+    assert!(
+        !args
+            .iter()
+            .any(|arg| *arg == "-lgc" || arg.ends_with("libgc.a"))
+    );
     assert_eq!(args[args.len() - 2], "-o");
     assert_eq!(args[args.len() - 1], output.to_str().unwrap());
-    assert!(String::from_utf8(result.stderr)
-        .unwrap()
-        .contains("exit status: 7"));
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("exit status: 7")
+    );
 }
 
 #[test]
@@ -114,12 +118,16 @@ fn build_compiles_multiple_sources_but_does_not_link_specifications() {
     assert!(runtime.join("helper.clu.o").is_file());
     assert!(!runtime.join("interface.spc.o").exists());
     let stdout = String::from_utf8(result.stdout).unwrap();
-    assert!(stdout
-        .lines()
-        .any(|line| line == runtime.join("main.clu.o").to_str().unwrap()));
-    assert!(stdout
-        .lines()
-        .any(|line| line == runtime.join("helper.clu.o").to_str().unwrap()));
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line == runtime.join("main.clu.o").to_str().unwrap())
+    );
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line == runtime.join("helper.clu.o").to_str().unwrap())
+    );
     assert!(!stdout.lines().any(|line| line.ends_with("interface.spc.o")));
 
     // A stale object must never cause a failed compilation to reach the driver.
@@ -140,10 +148,12 @@ fn build_compiles_multiple_sources_but_does_not_link_specifications() {
     assert!(!failed.status.success());
     let stderr = String::from_utf8(failed.stderr).unwrap();
     assert!(stderr.contains("compilation failed; executable was not linked"));
-    assert!(!String::from_utf8(failed.stdout)
-        .unwrap()
-        .lines()
-        .any(|line| line.ends_with("libcluck.a")));
+    assert!(
+        !String::from_utf8(failed.stdout)
+            .unwrap()
+            .lines()
+            .any(|line| line.ends_with("libcluck.a"))
+    );
 }
 
 #[test]

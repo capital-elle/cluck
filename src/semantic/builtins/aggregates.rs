@@ -1,6 +1,6 @@
 use super::{
-    BuiltinType, ComponentOp, HelperOp, Implementation, InlineOp, OpType, Operation, RuntimeFn,
-    UnionOp, BOOL, OWNER, OWNERS,
+    BOOL, BuiltinType, ComponentOp, HelperOp, Implementation, InlineOp, OWNER, OWNERS, OpType,
+    Operation, RuntimeFn, UnionOp,
 };
 
 /// Allocates heap storage for a record constructor (`field_count`, `pointer_free`). Hidden from

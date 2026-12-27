@@ -7,11 +7,11 @@ use std::cell::RefCell;
 
 use inkwell::context::Context;
 
-use super::{proc_symbol, CodeGen, CodeGenContext};
+use super::{CodeGen, CodeGenContext, proc_symbol};
 use crate::back_end::setup_target;
 use crate::semantic::sem_tree;
 use crate::testing::utils::{
-    analyze_str, jit_engine, proc0, snapshot_codegen_context, string_bytes, TEST_SLOTS,
+    TEST_SLOTS, analyze_str, jit_engine, proc0, snapshot_codegen_context, string_bytes,
 };
 
 /// One call that a compiled program made into the mock runtime.
@@ -240,9 +240,11 @@ fn ir_for_an_empty_constructor_does_not_reference_addh() {
         snapshot_codegen_context(&llvm_ctx, "clu_module"),
     );
 
-    assert!(!codegen_ctx
-        .get_ir()
-        .contains("CLU_RT_array_constructor_addh"));
+    assert!(
+        !codegen_ctx
+            .get_ir()
+            .contains("CLU_RT_array_constructor_addh")
+    );
 }
 
 #[test]
@@ -450,10 +452,13 @@ fn string_elements_are_passed_as_pointers() {
                return (array[string]$["hello"])
            end build"#,
         |_, calls| {
-            let [Create {
-                low: 1,
-                elem_size: 8,
-            }, Addh { array: 1, element }] = *calls
+            let [
+                Create {
+                    low: 1,
+                    elem_size: 8,
+                },
+                Addh { array: 1, element },
+            ] = *calls
             else {
                 panic!("unexpected runtime calls: {calls:?}");
             };
@@ -488,7 +493,11 @@ fn string_literals_keep_embedded_and_trailing_nul_bytes() {
                return (array[string]$["", "a\000\377\000"])
            end build"#,
         |_, calls| {
-            let [Create { .. }, Addh { element: empty, .. }, Addh { element: nul, .. }] = *calls
+            let [
+                Create { .. },
+                Addh { element: empty, .. },
+                Addh { element: nul, .. },
+            ] = *calls
             else {
                 panic!("unexpected runtime calls: {calls:?}");
             };

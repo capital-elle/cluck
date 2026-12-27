@@ -1,15 +1,16 @@
 //! Parse modules and their top-level procedures, iterators and clusters.
 
-use crate::lex::{token::TokenKind, Token, TokenStream};
+use crate::lex::{Token, TokenStream, token::TokenKind};
 
 use super::{
+    ListDelimiter, ParseError, SyntaxExpectation,
     ast::{self, Module},
     body::{parse_own_vars, parse_routine_body},
     cover,
     equate::parse_module_equate_list,
     parse_comma_list, parse_optional_comma_list, parse_parenthesized_list,
     typespec::{parse_decl, parse_identifier, parse_typespec},
-    unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
+    unexpected_syntax,
 };
 
 /// This is the normal way and the normal entry point for compiling a CLU program

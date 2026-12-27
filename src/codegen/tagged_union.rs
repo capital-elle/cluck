@@ -1,18 +1,18 @@
 //! Slot 0 holds the canonical tag index. Slot 1 holds the active value encoded as a full word,
 //! so changing a pointer to a byte also clears the rest of the old pointer.
 
+use inkwell::IntPredicate;
 use inkwell::values::{
     AnyValue, AnyValueEnum, BasicValueEnum, FunctionValue, IntValue, PointerValue,
 };
-use inkwell::IntPredicate;
 
+use super::CodeGenContext;
 use super::builtin::{decode_word, emit_builtin, encode_word};
 use super::error::CodeGenError;
 use super::outcome::{load_slot, raise_if, store_slot};
 use super::record::allocate;
 use super::record_ops::{pointer_arg, return_helper_value};
-use super::CodeGenContext;
-use crate::semantic::builtins::{lookup, HelperOp, ResolvedOp, UnionOp};
+use crate::semantic::builtins::{HelperOp, ResolvedOp, UnionOp, lookup};
 use crate::semantic::sem_tree::{Fields, TypeSpec};
 
 fn word<'ctx>(
@@ -149,7 +149,7 @@ pub(super) fn emit_helper<'ctx>(
         _ => {
             return Err(CodeGenError::BuildFailed(format!(
                 "invalid union helper for {op}"
-            )))
+            )));
         }
     };
     let left = pointer_arg(op, left.into())?;

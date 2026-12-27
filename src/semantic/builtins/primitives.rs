@@ -1,6 +1,6 @@
 use super::{
-    runtime_op, BoolOp, BuiltinType, CharOp, Implementation, InlineOp, IntOp, NullOp, OpType,
-    Operation, RealOp, BOOL, CHAR, INT, INTS,
+    BOOL, BoolOp, BuiltinType, CHAR, CharOp, INT, INTS, Implementation, InlineOp, IntOp, NullOp,
+    OpType, Operation, RealOp, runtime_op,
 };
 
 const NULL: &[OpType] = &[OpType::Null];

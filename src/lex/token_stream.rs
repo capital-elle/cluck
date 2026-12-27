@@ -1,7 +1,7 @@
 //! Provide a span-aware token stream with lookahead and speculative parsing.
 
-use crate::lex::token::{Token, TokenKind};
 use crate::lex::SourceSpan;
+use crate::lex::token::{Token, TokenKind};
 /// A TokenStream is, as its name suggests, a stream of tokens.  This will be used to work with the
 /// tokens in the parser phase to generate the AST.  It provides look-ahead functionality so that
 /// we can better understand how to transition in the grammar.

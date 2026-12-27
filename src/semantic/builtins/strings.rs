@@ -1,4 +1,4 @@
-use super::{runtime_op, BuiltinType, OpType, Operation, BOOL, BOUNDS, CHAR, INT, STRING};
+use super::{BOOL, BOUNDS, BuiltinType, CHAR, INT, OpType, Operation, STRING, runtime_op};
 
 const fn string_op(
     name: &'static str,

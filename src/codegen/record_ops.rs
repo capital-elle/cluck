@@ -4,18 +4,18 @@
 
 use std::collections::HashSet;
 
+use inkwell::IntPredicate;
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, FunctionValue, PointerValue};
-use inkwell::IntPredicate;
 
 use super::builtin::emit_builtin;
 use super::error::CodeGenError;
+use super::outcome::{NORMAL, store_slot};
 use super::outcome::{call_routine, caller_buffer, load_slot, return_status, routine_type};
-use super::outcome::{store_slot, NORMAL};
 use super::record::{allocate, load_field, store_field};
 use super::typespec::LLVMTypes;
-use super::{to_call_arg, CodeGenContext};
-use crate::semantic::builtins::{lookup, HelperOp, Implementation, ResolvedOp};
+use super::{CodeGenContext, to_call_arg};
+use crate::semantic::builtins::{HelperOp, Implementation, ResolvedOp, lookup};
 use crate::semantic::sem_tree::{Fields, TypeSpec};
 
 /// Address identity for records, variants and procedures.

@@ -4,15 +4,15 @@
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 
+use inkwell::OptimizationLevel;
 use inkwell::context::Context;
 use inkwell::execution_engine::ExecutionEngine;
 use inkwell::module::Module;
 use inkwell::targets::{TargetData, TargetTriple};
-use inkwell::OptimizationLevel;
 
-use crate::codegen::{proc_symbol, CodeGenContext};
-use crate::lex::{token::lex_src, SourceSpan, SpannedToken, TokenStream};
-use crate::parser::{self, ast, ParseError};
+use crate::codegen::{CodeGenContext, proc_symbol};
+use crate::lex::{SourceSpan, SpannedToken, TokenStream, token::lex_src};
+use crate::parser::{self, ParseError, ast};
 use crate::semantic::{
     analyzer::Analyzer,
     error::SemanticError,

@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::decimal::{split_sign, CluReal};
+use crate::decimal::{CluReal, split_sign};
 use crate::lex::{CluChar, CluString, SourceSpan};
 use crate::parser::ast;
 
@@ -390,7 +390,7 @@ fn dependency_order(
             *next += 1;
             match visits[target] {
                 Visit::Visiting => {
-                    return Err(SemanticError::CyclicEquate(name(node, target)).at(span))
+                    return Err(SemanticError::CyclicEquate(name(node, target)).at(span));
                 }
                 Visit::Unvisited => {
                     visits[target] = Visit::Visiting;
@@ -444,11 +444,7 @@ fn collect_constant(
                 .collect();
             let outer = |name: &str| {
                 let shadowed = local.contains(name.strip_suffix('$').unwrap_or(name));
-                if shadowed {
-                    None
-                } else {
-                    index(name)
-                }
+                if shadowed { None } else { index(name) }
             };
             let aliases = aliases(Some(&set.binder.node), &set.equates, &outer);
             let inner = |name: &str| aliases.get(name).copied().or_else(|| outer(name));
@@ -1134,19 +1130,19 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                     return Err(SemanticError::InvalidActuals(format!(
                         "parameter '{}' requires a type",
                         id.name
-                    )))
+                    )));
                 }
                 (Parameter::Constant(id, typ), EquateValue::TypeSet(_)) => {
                     return Err(SemanticError::InvalidActuals(format!(
                         "parameter '{}' requires a constant of type {typ}, got a type set",
                         id.name
-                    )))
+                    )));
                 }
                 (Parameter::Constant(id, typ), _) => {
                     return Err(SemanticError::InvalidActuals(format!(
                         "parameter '{}' requires a constant of type {typ}, got a type",
                         id.name
-                    )))
+                    )));
                 }
             }
         }
@@ -1165,7 +1161,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             EquateValue::TypeSet(_) => {
                 return Err(SemanticError::InvalidActuals(
                     "a type set cannot be used as an argument".into(),
-                ))
+                ));
             }
             EquateValue::Deferred(e) => return Err(SemanticError::SignatureConstant(e)),
         })
@@ -1522,12 +1518,12 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             ast::Primary::ArrayConstructor { vals, .. } => {
                 return vals
                     .iter()
-                    .try_for_each(|val| check(TargetPart::Expression(&val.node)))
+                    .try_for_each(|val| check(TargetPart::Expression(&val.node)));
             }
             ast::Primary::FieldConstructor { fields, .. } => {
                 return fields
                     .iter()
-                    .try_for_each(|field| check(TargetPart::Expression(&field.value.node)))
+                    .try_for_each(|field| check(TargetPart::Expression(&field.value.node)));
             }
             ast::Primary::Instance(name, args) => {
                 if self.local(name).is_some() || self.analyzer.is_value(name) {
@@ -1586,7 +1582,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             ast::Primary::StringLiteral(s) => ConstValue::String(s.clone()),
             ast::Primary::Identifier(name) => match self.identifier(name)? {
                 ConstValue::Parameter(id, _) => {
-                    return Err(SemanticError::ParameterOperand(id.name.clone()))
+                    return Err(SemanticError::ParameterOperand(id.name.clone()));
                 }
                 value => value,
             },
@@ -1608,7 +1604,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 vals,
             } => return self.sequence_constructor(typ, low_bound.as_deref(), vals, mode),
             ast::Primary::FieldConstructor { typ, fields } => {
-                return self.field_constructor(typ, fields, mode)
+                return self.field_constructor(typ, fields, mode);
             }
             ast::Primary::TypeOperation {
                 typ,
@@ -1620,7 +1616,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             }
             ast::Primary::Up(_) => return Err(SemanticError::NonConstantEquate("'up'".to_owned())),
             ast::Primary::Down(_) => {
-                return Err(SemanticError::NonConstantEquate("'down'".to_owned()))
+                return Err(SemanticError::NonConstantEquate("'down'".to_owned()));
             }
             ast::Primary::Force(typ) => ConstValue::force(self.typespec(typ)?),
         };
@@ -1641,13 +1637,13 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             TypeSpec::Array(_) => {
                 return Err(SemanticError::NonConstantEquate(
                     "array constructor".to_owned(),
-                ))
+                ));
             }
             other => {
                 return Err(SemanticError::TypeMismatch(
                     other.to_string(),
                     "Array or Sequence".to_string(),
-                ))
+                ));
             }
         };
         if let Some(low) = low_bound {
@@ -1767,14 +1763,14 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             Some(value) => match value {
                 Some(EquateValue::Constant(value)) => Some(value),
                 Some(EquateValue::Deferred(key)) => {
-                    return Err(SemanticError::SignatureConstant(key.clone()))
+                    return Err(SemanticError::SignatureConstant(key.clone()));
                 }
                 Some(EquateValue::Type(_) | EquateValue::TypeSet(_)) => None,
                 None => return Err(SemanticError::InvalidState),
             },
             None => match self.analyzer.lookup(name) {
                 Some(Binding::Deferred(key)) => {
-                    return Err(SemanticError::SignatureConstant(key.clone()))
+                    return Err(SemanticError::SignatureConstant(key.clone()));
                 }
                 Some(Binding::Constant { value, .. }) => Some(value),
                 _ => None,
@@ -2042,10 +2038,12 @@ fn apply_oneof(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, Sem
         }
         (
             Inline(Union(UnionOp::Value)),
-            [Oneof {
-                constructor,
-                payload,
-            }],
+            [
+                Oneof {
+                    constructor,
+                    payload,
+                },
+            ],
         ) => {
             if constructor.selector() != op.selector() {
                 return Err(signal(&op.to_string(), "wrong_tag"));
@@ -2264,9 +2262,13 @@ fn apply_sequence(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, 
             Some((_, rest)) => make(rest.to_vec()),
             None => Err(signal("sequence$reml", "bounds")),
         },
-        ("concat", [Sequence { elems: first, .. }, Sequence { elems: second, .. }]) => {
-            make([&first[..], &second[..]].concat())
-        }
+        (
+            "concat",
+            [
+                Sequence { elems: first, .. },
+                Sequence { elems: second, .. },
+            ],
+        ) => make([&first[..], &second[..]].concat()),
         // The start is checked before the count, and the count is clamped to what's left.
         ("subseq", [Sequence { elems, .. }, Int(index), Int(count)]) => {
             let start = usize::try_from(*index)
@@ -2731,8 +2733,8 @@ mod tests {
     use std::sync::Arc;
 
     use super::{
-        apply_int, collect_references, evaluate_equates, int_parse, real_parse, ConstValue,
-        EquateValue, IntOp,
+        ConstValue, EquateValue, IntOp, apply_int, collect_references, evaluate_equates, int_parse,
+        real_parse,
     };
     use crate::lex::CluString;
     use crate::parser::ast::{BinaryOp, Constant, Equate, Expression, Primary, Spanned, TypeSpec};
@@ -3054,9 +3056,11 @@ mod tests {
         let analyzer = Analyzer::new("test", &lib);
         let values = evaluate_equates(&analyzer, &equates).unwrap();
         assert_eq!(values.len(), LENGTH + 1);
-        assert!(values
-            .iter()
-            .all(|(_, value)| *value == EquateValue::Constant(ConstValue::Int(1))));
+        assert!(
+            values
+                .iter()
+                .all(|(_, value)| *value == EquateValue::Constant(ConstValue::Int(1)))
+        );
         assert_eq!(values[0].0, "a0");
     }
 
@@ -3168,8 +3172,11 @@ mod tests {
         let lib = Library::new();
         let analyzer = Analyzer::new("test", &lib);
         let values = evaluate_equates(&analyzer, &proc.body.equates).unwrap();
-        let [(_, EquateValue::Constant(ConstValue::String(a))), (_, EquateValue::Constant(ConstValue::String(b))), (_, EquateValue::Constant(ConstValue::String(c)))] =
-            values.as_slice()
+        let [
+            (_, EquateValue::Constant(ConstValue::String(a))),
+            (_, EquateValue::Constant(ConstValue::String(b))),
+            (_, EquateValue::Constant(ConstValue::String(c))),
+        ] = values.as_slice()
         else {
             panic!("expected three string equates");
         };

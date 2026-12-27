@@ -361,11 +361,7 @@ impl PartialEq for TypeSpec {
 fn unordered_addrs<T>(a: &Arc<T>, b: &Arc<T>) -> (usize, usize) {
     let x = Arc::as_ptr(a).addr();
     let y = Arc::as_ptr(b).addr();
-    if x <= y {
-        (x, y)
-    } else {
-        (y, x)
-    }
+    if x <= y { (x, y) } else { (y, x) }
 }
 
 fn push_field_pairs<'a>(
@@ -1096,24 +1092,30 @@ mod tests {
     #[test]
     fn block_terminates_only_when_its_body_does() {
         assert!(!block(vec![]).terminates());
-        assert!(!block(vec![Statement::Decl {
-            vars: vec!["x".to_owned()],
-            typ: TypeSpec::Int,
-        }])
-        .terminates());
+        assert!(
+            !block(vec![Statement::Decl {
+                vars: vec!["x".to_owned()],
+                typ: TypeSpec::Int,
+            }])
+            .terminates()
+        );
         assert!(block(vec![Statement::Return(vec![])]).terminates());
         assert!(!Statement::Yield(vec![]).terminates());
         assert!(!block(vec![Statement::Yield(vec![])]).terminates());
-        assert!(block(vec![Statement::Signal {
-            name: "e".to_owned(),
-            values: vec![],
-        }])
-        .terminates());
-        assert!(block(vec![Statement::Exit {
-            name: "e".to_owned(),
-            values: vec![],
-        }])
-        .terminates());
+        assert!(
+            block(vec![Statement::Signal {
+                name: "e".to_owned(),
+                values: vec![],
+            }])
+            .terminates()
+        );
+        assert!(
+            block(vec![Statement::Exit {
+                name: "e".to_owned(),
+                values: vec![],
+            }])
+            .terminates()
+        );
         assert!(block(vec![Statement::Break]).terminates());
         assert!(block(vec![Statement::Continue]).terminates());
         assert!(block(vec![block(vec![block(vec![Statement::Return(vec![])])])]).terminates());
@@ -1174,55 +1176,67 @@ mod tests {
             body,
         };
 
-        assert!(Statement::Except {
-            statement: Box::new(ret.clone()),
-            handlers: vec![],
-            others: None,
-        }
-        .terminates());
-        assert!(Statement::Except {
-            statement: Box::new(ret.clone()),
-            handlers: vec![handler(returning_block()), handler(returning_block())],
-            others: None,
-        }
-        .terminates());
-        assert!(Statement::Except {
-            statement: Box::new(ret.clone()),
-            handlers: vec![handler(returning_block())],
-            others: Some(OthersHandler {
-                var: None,
-                body: returning_block(),
-            }),
-        }
-        .terminates());
-        assert!(!Statement::Except {
-            statement: Box::new(noop.clone()),
-            handlers: vec![handler(returning_block())],
-            others: None,
-        }
-        .terminates());
-        assert!(!Statement::Except {
-            statement: Box::new(ret.clone()),
-            handlers: vec![
-                handler(returning_block()),
-                handler(Body {
-                    statements: vec![noop.clone()],
+        assert!(
+            Statement::Except {
+                statement: Box::new(ret.clone()),
+                handlers: vec![],
+                others: None,
+            }
+            .terminates()
+        );
+        assert!(
+            Statement::Except {
+                statement: Box::new(ret.clone()),
+                handlers: vec![handler(returning_block()), handler(returning_block())],
+                others: None,
+            }
+            .terminates()
+        );
+        assert!(
+            Statement::Except {
+                statement: Box::new(ret.clone()),
+                handlers: vec![handler(returning_block())],
+                others: Some(OthersHandler {
+                    var: None,
+                    body: returning_block(),
                 }),
-            ],
-            others: None,
-        }
-        .terminates());
-        assert!(!Statement::Except {
-            statement: Box::new(ret),
-            handlers: vec![handler(returning_block())],
-            others: Some(OthersHandler {
-                var: None,
-                body: Body {
-                    statements: vec![noop],
-                },
-            }),
-        }
-        .terminates());
+            }
+            .terminates()
+        );
+        assert!(
+            !Statement::Except {
+                statement: Box::new(noop.clone()),
+                handlers: vec![handler(returning_block())],
+                others: None,
+            }
+            .terminates()
+        );
+        assert!(
+            !Statement::Except {
+                statement: Box::new(ret.clone()),
+                handlers: vec![
+                    handler(returning_block()),
+                    handler(Body {
+                        statements: vec![noop.clone()],
+                    }),
+                ],
+                others: None,
+            }
+            .terminates()
+        );
+        assert!(
+            !Statement::Except {
+                statement: Box::new(ret),
+                handlers: vec![handler(returning_block())],
+                others: Some(OthersHandler {
+                    var: None,
+                    body: Body {
+                        statements: vec![noop],
+                    },
+                }),
+            }
+            .terminates()
+        );
     }
 
     #[test]
@@ -1318,13 +1332,16 @@ mod tests {
         else {
             panic!("expected record");
         };
-        let [Field {
-            typ: TypeSpec::Record(left),
-            ..
-        }, Field {
-            typ: TypeSpec::Record(right),
-            ..
-        }] = rec_fields.as_slice()
+        let [
+            Field {
+                typ: TypeSpec::Record(left),
+                ..
+            },
+            Field {
+                typ: TypeSpec::Record(right),
+                ..
+            },
+        ] = rec_fields.as_slice()
         else {
             panic!("expected two record fields");
         };
@@ -1342,13 +1359,16 @@ mod tests {
         else {
             panic!("expected struct");
         };
-        let [Field {
-            typ: TypeSpec::Struct(left),
-            ..
-        }, Field {
-            typ: TypeSpec::Struct(right),
-            ..
-        }] = struct_fields.as_slice()
+        let [
+            Field {
+                typ: TypeSpec::Struct(left),
+                ..
+            },
+            Field {
+                typ: TypeSpec::Struct(right),
+                ..
+            },
+        ] = struct_fields.as_slice()
         else {
             panic!("expected two struct fields");
         };
@@ -1362,13 +1382,16 @@ mod tests {
         else {
             panic!("expected record");
         };
-        let [Field {
-            typ: TypeSpec::Array(left),
-            ..
-        }, Field {
-            typ: TypeSpec::Array(right),
-            ..
-        }] = arr_fields.as_slice()
+        let [
+            Field {
+                typ: TypeSpec::Array(left),
+                ..
+            },
+            Field {
+                typ: TypeSpec::Array(right),
+                ..
+            },
+        ] = arr_fields.as_slice()
         else {
             panic!("expected two array fields");
         };

@@ -1,14 +1,14 @@
 //! A for body runs on the iterator's stack, once per yield.
 
+use inkwell::AddressSpace;
 use inkwell::basic_block::BasicBlock;
 use inkwell::values::{BasicMetadataValueEnum, FunctionValue, PointerValue};
-use inkwell::AddressSpace;
 
 use super::any::{convert_all, includes};
 use super::builtin_value::iterator_function;
 use super::{
-    codegen_args, lookup_function, outcome, statement::declare, Assignment, CodeGenContext,
-    CodeGenError, HandlerBinding, LoopTargets,
+    Assignment, CodeGenContext, CodeGenError, HandlerBinding, LoopTargets, codegen_args,
+    lookup_function, outcome, statement::declare,
 };
 use crate::semantic::analyzer::Outputs;
 use crate::semantic::sem_tree::{Body, IteratorTarget, TypeSpec, TypedExpression};

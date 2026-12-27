@@ -5,21 +5,21 @@ use super::builtin::{codegen_builtin_call, multi_result_call};
 use super::error::CodeGenError;
 use super::for_loop::Destination;
 use super::outcome::{
-    caller_buffer, return_status, store_slot, yield_target, FAILURE, FIRST_SIGNAL, NORMAL,
+    FAILURE, FIRST_SIGNAL, NORMAL, caller_buffer, return_status, store_slot, yield_target,
 };
 use super::tagged_union::{load_tag, load_value};
 use super::typespec::LLVMTypes;
 use super::{
-    codegen_call, Assignment, CodeGen, CodeGenContext, HandlerBinding, HandlerFrame, HandlerTarget,
-    LoopTargets, Symbol, WhenTarget,
+    Assignment, CodeGen, CodeGenContext, HandlerBinding, HandlerFrame, HandlerTarget, LoopTargets,
+    Symbol, WhenTarget, codegen_call,
 };
 use crate::semantic::sem_tree::{
     Body, HandlerArgs, OthersHandler, Statement, TagArm, TypeSpec, TypedExpression, WhenHandler,
 };
 
+use inkwell::AddressSpace;
 use inkwell::basic_block::BasicBlock;
 use inkwell::values::{BasicValueEnum, FunctionValue, IntValue, PointerValue};
-use inkwell::AddressSpace;
 
 /// Emits each statement in order into the current basic block.
 ///

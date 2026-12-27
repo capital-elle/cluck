@@ -7,8 +7,8 @@ use inkwell::execution_engine::ExecutionEngine;
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::testing::utils::{
-    analyze_str, jit_engine, proc0, proc1, proc1_outcome, proc2, proc2_outcome,
-    read_sibling_fixture, string_bytes, TEST_SLOTS,
+    TEST_SLOTS, analyze_str, jit_engine, proc0, proc1, proc1_outcome, proc2, proc2_outcome,
+    read_sibling_fixture, string_bytes,
 };
 
 const FIXTURE: &str = "test_inputs/good/int_operations.clu";

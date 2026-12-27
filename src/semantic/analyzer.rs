@@ -1806,13 +1806,13 @@ impl<'lib> Analyzer<'lib> {
             (Some(others), None) => {
                 return Err(
                     SemanticError::UnreachableOthers(subject.typ.to_string()).at(others.span)
-                )
+                );
             }
             (None, Some((field, _))) => {
                 return Err(SemanticError::MissingTag {
                     typ: subject.typ.to_string(),
                     name: field.name.clone(),
-                })
+                });
             }
             (None, None) => None,
         };
@@ -2523,13 +2523,13 @@ impl<'lib> Analyzer<'lib> {
         let elem_type = match resolved {
             TypeSpec::Array(elem_type) => elem_type,
             TypeSpec::Sequence(elem_type) => {
-                return self.process_sequence_constructor(elem_type, low_bound, vals)
+                return self.process_sequence_constructor(elem_type, low_bound, vals);
             }
             _ => {
                 return Err(SemanticError::TypeMismatch(
                     resolved.to_string(),
                     "Array or Sequence".to_string(),
-                ))
+                ));
             }
         };
         let low_bound = low_bound
@@ -2623,7 +2623,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Call<'lib>, SemanticError> {
         let label = match target {
             ast::Primary::TypeOperation { .. } => {
-                return self.process_routine_call(target, args, kind)
+                return self.process_routine_call(target, args, kind);
             }
             ast::Primary::Identifier(name) => {
                 if !matches!(
@@ -2660,10 +2660,10 @@ impl<'lib> Analyzer<'lib> {
             (_, CallKind::Iterator, name) => {
                 return Err(SemanticError::NotAnIterator(
                     name.unwrap_or("expression").into(),
-                ))
+                ));
             }
             (TypeSpec::Iterator(_), _, Some(name)) => {
-                return Err(SemanticError::IteratorCall(name.into()))
+                return Err(SemanticError::IteratorCall(name.into()));
             }
             _ => return Err(SemanticError::NotProcedureType(target.typ.to_string())),
         };
@@ -4175,11 +4175,13 @@ mod tests {
             analyzer.analyze(&invalid).unwrap_err(),
             SemanticError::TypeMismatch("Int".to_owned(), "Bool".to_owned())
         );
-        assert!(analyzer
-            .analyze(&valid)
-            .unwrap()
-            .external_prototypes
-            .is_empty());
+        assert!(
+            analyzer
+                .analyze(&valid)
+                .unwrap()
+                .external_prototypes
+                .is_empty()
+        );
 
         let analyzed = analyzer.analyze(&with_call).unwrap();
         let names: Vec<_> = analyzed
@@ -4188,11 +4190,13 @@ mod tests {
             .map(|prototype| prototype.name.as_str())
             .collect();
         assert_eq!(names, ["accept", "value"]);
-        assert!(analyzer
-            .analyze(&valid)
-            .unwrap()
-            .external_prototypes
-            .is_empty());
+        assert!(
+            analyzer
+                .analyze(&valid)
+                .unwrap()
+                .external_prototypes
+                .is_empty()
+        );
     }
 
     #[test]
@@ -4221,9 +4225,11 @@ mod tests {
         let mut lib = Library::new();
         lib.process_module("chain", &parsed).unwrap();
         let error = Analyzer::new("chain", &lib).analyze(&parsed).unwrap_err();
-        assert!(error
-            .to_string()
-            .contains("cannot call a value of type Int"));
+        assert!(
+            error
+                .to_string()
+                .contains("cannot call a value of type Int")
+        );
     }
 
     #[test]

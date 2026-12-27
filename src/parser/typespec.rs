@@ -1,10 +1,11 @@
 //! Parse CLU type specifications.
 
 use super::{
+    ListDelimiter, ParseError, SyntaxExpectation,
     ast::{Decl, FieldSpec, TypeSpec},
-    parse_comma_list, unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
+    parse_comma_list, unexpected_syntax,
 };
-use crate::lex::{token::TokenKind, Token, TokenStream};
+use crate::lex::{Token, TokenStream, token::TokenKind};
 
 /// Returns `true` if `token` is a reserved CLU type keyword (as opposed to a type identifier).
 pub(super) fn is_type_keyword(token: &Token) -> bool {

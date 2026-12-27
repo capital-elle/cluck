@@ -4,8 +4,8 @@ use inkwell::intrinsics::Intrinsic;
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::FunctionValue;
 
-use super::error::CodeGenError;
 use super::CodeGenContext;
+use super::error::CodeGenError;
 
 /// Declare (or find) an LLVM intrinsic in the module.
 pub(super) fn intrinsic_function<'ctx>(

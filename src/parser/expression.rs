@@ -1,14 +1,15 @@
 //! Functionality related to parsing expressions.
 
 use super::{
+    ListDelimiter, ParseError, SyntaxExpectation,
     ast::{self, BinaryOp},
     cover, finish_comma_list, parse_comma_list, parse_optional_comma_list,
     typespec::{
         is_type_keyword, parse_element_type, parse_field_names, parse_identifier, parse_typespec,
     },
-    unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
+    unexpected_syntax,
 };
-use crate::lex::{token::Precedence, Token, TokenStream};
+use crate::lex::{Token, TokenStream, token::Precedence};
 
 /// Parse an expression from the token stream using precedence climbing.
 pub fn parse_expression(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseError> {
@@ -323,8 +324,8 @@ fn try_parse_type_constant(ts: &mut TokenStream) -> Result<Option<ast::TypeSpec>
 #[cfg(test)]
 mod tests {
     use super::{parse_constant, parse_expression};
-    use crate::lex::token::TokenKind;
     use crate::lex::Token;
+    use crate::lex::token::TokenKind;
     use crate::parser::ast::{Constant, Expression, Primary, TypeSpec};
     use crate::parser::{ParseError, SyntaxExpectation};
     use crate::testing::utils::spanned_stream;
