@@ -5,12 +5,18 @@
 
 #include <gtest/gtest.h>
 
+#include <unistd.h>
+
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <regex>
 #include <string>
+#include <vector>
 
 namespace
 {
+namespace fs = std::filesystem;
 using namespace cluck::test;
 
 void *parse(const std::string &path)
@@ -91,7 +97,7 @@ TEST(FileNameDeathTest, EmbeddedNulSignalsBadFormatEvenWhenTheHeapIsFull)
 {
     auto *nul = make(std::string("a\0b", 3));
     auto *text = make("x");
-    auto *file = parse("x");
+    auto *file = parse("dir/x");
     EXPECT_EXIT(
         {
             exhaust_heap();
@@ -107,28 +113,84 @@ TEST(FileNameDeathTest, EmbeddedNulSignalsBadFormatEvenWhenTheHeapIsFull)
 }
 #endif
 
-TEST(FileNameTest, OutputReplacesOnlyTheSuffixAndDefaultsMissingNames)
+class FileNameOutputTest : public testing::Test
 {
-    auto output = [](const char *input, const char *suffix) {
+  protected:
+    void SetUp() override
+    {
+        std::string path = fs::canonical(fs::temp_directory_path()) / "cluck_fname-XXXXXX";
+        ASSERT_NE(mkdtemp(path.data()), nullptr);
+        directory = path;
+        fs::current_path(directory);
+    }
+
+    void TearDown() override
+    {
+        for (const auto &dir : chmodded) {
+            std::error_code ignored;
+            fs::permissions(dir, fs::perms::owner_all, fs::perm_options::replace, ignored);
+        }
+        fs::current_path(original);
+        if (!directory.empty()) {
+            std::error_code ignored;
+            fs::remove_all(directory, ignored);
+        }
+    }
+
+    void make_dir(const char *name, fs::perms perms)
+    {
+        fs::create_directory(name);
+        fs::permissions(name, perms, fs::perm_options::replace);
+        chmodded.push_back(directory / name);
+    }
+
+    static std::string output(const char *input, const char *suffix)
+    {
         auto *file = parse(input);
         auto *result = normal([&](clu_slot *out) {
                            return CLU_RT_file_name_make_output(out, file, make(suffix));
                        }).p;
         EXPECT_EQ(read_string(CLU_RT_file_name_unparse, file), input);
         return read_string(CLU_RT_file_name_unparse, result);
-    };
-    EXPECT_EQ(output("missing/pond.clu.3", "o"), "missing/pond.o.3");
+    }
+
+    fs::path original = fs::current_path();
+    fs::path directory;
+    std::vector<fs::path> chmodded;
+};
+
+TEST_F(FileNameOutputTest, OutputReplacesOnlyTheSuffixDefaultsNamesAndChecksDirectory)
+{
+    fs::create_directory("sub");
+    {
+        std::ofstream("not-a-directory") << "data";
+    }
+    fs::permissions("not-a-directory", fs::perms{0755}, fs::perm_options::replace);
+    make_dir("dropbox", fs::perms::owner_write | fs::perms::owner_exec);
+
+    EXPECT_EQ(output("sub/pond.clu.3", "o"), "sub/pond.o.3");
+    EXPECT_EQ(output((directory / "sub/").c_str(), "txt"), (directory / "sub/output.txt").string());
+    EXPECT_EQ(output("dropbox/pond.clu", "o"), "dropbox/pond.o");
+    EXPECT_EQ(output("missing/pond.clu.3", "o"), "pond.o.3");
+    EXPECT_EQ(output("not-a-directory/in.txt", "out"), "in.out");
     EXPECT_EQ(output("archive.tar.gz", ""), "archive..gz");
     EXPECT_EQ(output(".profile", "o"), "output.o");
     EXPECT_EQ(output("", "o"), "output.o");
-    EXPECT_EQ(output("/", "o"), "/output.o");
     EXPECT_EQ(output("duck.", ""), "duck.");
-    EXPECT_EQ(output("/tmp/", "txt"), "/tmp/output.txt");
     EXPECT_EQ(output(".", "txt"), "./output.txt");
-    EXPECT_EQ(output("dir/..", ""), "dir/../output");
+    EXPECT_EQ(output("sub/..", ""), "sub/../output");
+    EXPECT_EQ(output("missing/..", ""), "output");
+
+    if (geteuid() != 0) {
+        make_dir("readonly", fs::perms{0555});
+        make_dir("no-search", fs::perms::owner_read | fs::perms::owner_write);
+        EXPECT_EQ(output("readonly/in.txt", "out"), "in.out");
+        EXPECT_EQ(output("no-search/in.txt", "out"), "in.out");
+    }
+
     clu_slot out{};
     for (auto *bad : {make(".o"), make("a/b"), make(std::string("x\0y", 3))}) {
-        EXPECT_EQ(CLU_RT_file_name_make_output(&out, parse("x"), bad), CLU_RT_FIRST_SIGNAL);
+        EXPECT_EQ(CLU_RT_file_name_make_output(&out, parse("sub/x"), bad), CLU_RT_FIRST_SIGNAL);
     }
     EXPECT_EQ(CLU_RT_file_name_make_output(&out, parse("duck."), make("o")), CLU_RT_FIRST_SIGNAL);
 }

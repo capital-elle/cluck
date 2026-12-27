@@ -2,8 +2,10 @@
 #include "clu_string.h"
 #include "string_internal.h"
 
+#include <fcntl.h>
 #include <gc.h>
 #include <sys/random.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <cstring>
@@ -143,6 +145,13 @@ uint32_t create(clu_slot *out, Parts parts)
               other.empty() ? "" : ".", other});
     return build(out, path, &parts);
 }
+
+bool is_writable_directory(const char *path)
+{
+    struct stat info;
+    return stat(path, &info) == 0 && S_ISDIR(info.st_mode) &&
+           faccessat(AT_FDCWD, path, W_OK | X_OK, AT_EACCESS) == 0;
+}
 } // namespace
 
 extern "C" uint32_t CLU_RT_file_name_parse(clu_slot *out, const void *path)
@@ -163,14 +172,27 @@ extern "C" uint32_t CLU_RT_file_name_make_output(clu_slot *out, const void *hand
 {
     auto *file = static_cast<const FileName *>(handle);
     auto suffix = view(ext);
-    if (suffix.find('.') != std::string_view::npos) {
+    if (suffix.find_first_of("./") != std::string_view::npos ||
+        suffix.find('\0') != std::string_view::npos) {
         return bad_format;
     }
-    auto dir = view(file->dir);
+    const RuntimeString *dir_str = file->dir;
     auto name = view(file->name);
     if (name == "." || name == "..") {
-        dir = view(file->path);
+        dir_str = file->path;
         name = "output";
+    }
+    auto dir = view(dir_str);
+    if (!dir.empty()) {
+        const char *dir_path;
+        if (auto status =
+                clu_string_cstr(out, reinterpret_cast<const clu_string *>(dir_str), &dir_path);
+            status != CLU_RT_NORMAL) {
+            return status;
+        }
+        if (!is_writable_directory(dir_path)) {
+            dir = "";
+        }
     }
     return create(out, {dir, name.empty() ? "output" : name, suffix, view(file->other)});
 }
