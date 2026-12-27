@@ -342,6 +342,8 @@ TEST_F(TerminalTest, UnbufferedWritesAreVisibleImmediately)
     expect_output("before");
     ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
     expect_output("!");
+    ASSERT_EQ(CLU_RT_stream_putc_image(&out, output, '\a'), 0u);
+    expect_output("\a");
     ASSERT_EQ(CLU_RT_stream_get_output_buffered(&out, output), 0u);
     EXPECT_FALSE(out.b);
     ASSERT_EQ(CLU_RT_stream_set_output_buffered(&out, output, true), 0u);
@@ -398,6 +400,42 @@ TEST_F(TerminalTest, RedisplayUsesTheUnfinishedLineAndImageConsumesTheBufferedNe
     ASSERT_EQ(CLU_RT_stream_get_lineno(&out, input), 0u);
     EXPECT_EQ(out.i, 1);
     expect_restored();
+}
+
+TEST_F(TerminalTest, RedisplayLeavesOutImageBytes)
+{
+    initial.c_lflag |= ECHO;
+    initial.c_cc[VREPRINT] = 18;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_puts(&out, output, make("ready")), 0u);
+    ASSERT_EQ(CLU_RT_stream_putc_image(&out, output, '\a'), 0u);
+    ASSERT_EQ(CLU_RT_stream_putc_image(&out, output, 'X'), 0u);
+    expect_quiet();
+    ASSERT_EQ(CLU_RT_stream_putc_image(&out, output, '\n'), 0u);
+    ASSERT_EQ(CLU_RT_stream_putc(&out, output, '>'), 0u);
+    std::jthread user([&] {
+        expect_output("ready\aX\r\n>");
+        send("a\022b\n");
+    });
+    ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+    EXPECT_EQ(text_of(out.p), "ab");
+    user.join();
+    expect_output("a\r\nready>ab\r\n");
+}
+
+TEST_F(TerminalTest, ImageBytesAloneDoNotReplaceThePrompt)
+{
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_prompt(&out, input, make("?")), 0u);
+    ASSERT_EQ(CLU_RT_stream_puts(&out, output, make("done\n")), 0u);
+    ASSERT_EQ(CLU_RT_stream_putc_image(&out, output, '\a'), 0u);
+    std::jthread user([&] {
+        expect_output("done\r\n\a?");
+        send("x\n");
+    });
+    ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+    EXPECT_EQ(text_of(out.p), "x");
 }
 
 TEST_F(TerminalTest, GetbufEditsOnlyNewInputAndReturnsPartialTextBeforeEof)

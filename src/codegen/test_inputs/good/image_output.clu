@@ -1,0 +1,8 @@
+% Called directly or as a value, putc_image must not become putc, which tracks the line.
+ring = proc (out: stream) signals (not_possible(string))
+    begin
+        stream$putc_image(out, '\007')
+        send: proctype (stream, char) signals (not_possible(string)) := stream$putc_image
+        send(out, '\n')
+    end resignal not_possible
+end ring

@@ -176,7 +176,7 @@ pub(super) static STREAM_OPS: &[Operation] = &[
         STREAM_AND_CHAR,
         &[],
         NOT_POSSIBLE,
-        "CLU_RT_stream_putc",
+        "CLU_RT_stream_putc_image",
     ),
     stream_op(
         "puts",

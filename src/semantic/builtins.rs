@@ -277,7 +277,8 @@
 //!
 //!    getl consumes the newline. gets and getbuf leave the terminator. On a buffered terminal,
 //!    getbuf reads new input as one editable unit. getc_image drains pending input before a
-//!    direct, unechoed terminal read. putc_image uses putc because POSIX files have no records.
+//!    direct, unechoed terminal read. putc_image writes a byte without adding it to the unfinished
+//!    line or ending that line.
 //!    Terminal input flushes output on the same device. An unfinished line replaces the prompt.
 //!    Other streams have no prompt, report false for both buffering modes and signal
 //!    not_possible on an attempt to change them. empty is true when no characters remain.
@@ -316,6 +317,7 @@
 //! uint32_t CLU_RT_stream_set_input_buffered(clu_slot *out, void *stream, bool buffered);
 //! uint32_t CLU_RT_stream_set_output_buffered(clu_slot *out, void *stream, bool buffered);
 //! uint32_t CLU_RT_stream_putc(clu_slot *out, void *stream, uint8_t c);
+//! uint32_t CLU_RT_stream_putc_image(clu_slot *out, void *stream, uint8_t c);
 //! uint32_t CLU_RT_stream_puts(clu_slot *out, void *stream, const void *string);
 //! uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);
 //! uint32_t CLU_RT_stream_putzero(clu_slot *out, void *stream, const void *string, int64_t width);

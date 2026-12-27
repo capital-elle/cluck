@@ -42,7 +42,7 @@ struct TerminalInput
 bool attach_terminal(RuntimeStream *stream);
 void detach_terminal(RuntimeStream *stream);
 void set_terminal_prompt(Terminal *terminal, const RuntimeString *prompt);
-bool terminal_output(RuntimeStream *stream, std::string_view text);
+bool terminal_output(RuntimeStream *stream, std::string_view text, bool image);
 int terminal_byte(RuntimeStream *stream, bool image, const std::string_view *unit);
 bool restore_terminal(Terminal *terminal = nullptr, bool image = false);
 } // namespace cluck
