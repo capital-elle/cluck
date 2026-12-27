@@ -27,6 +27,29 @@ cluck is currently in development, and does not yet implement the full CLU langu
 See [Implementation limits](cluck_internals/implementation-limits.md) for details on constant equates
 and [Dates and time zones](clu_docs/library/dates.md) for date and time-zone behavior.
 
+## Installing from a release
+
+Prebuilt Linux packages (`amd64`/`x86_64` and `arm64`/`aarch64`, built on Ubuntu 26.04) are
+published on the GitHub Releases page.
+
+- **Debian/Ubuntu (`.deb`)**: Install with `sudo apt install ./cluck_<version>_<arch>.deb`. The
+  package declares its dependencies on `libllvm22`, system runtime libraries, and a C++ compiler
+  (`g++` or `clang`) for linking.
+- **Tarball (`.tar.gz`)**: Unpack the archive and run `bin/cluck` (or add `bin/` to your `PATH`).
+  The archive bundles `lib/libcluck.a` and `include/clu/abi.h`; you still need:
+  - `libllvm22` (LLVM 22.1 shared library) and Ubuntu 26.04-compatible system libraries (`libc6`,
+    `libgcc-s1`).
+  - A host C++ compiler (`g++` or `clang++`) for `cluck build` and `cluck link`.
+  - System IANA tzdata at run time for named time zones (under `/usr/share/zoneinfo`, or in the
+    directory named by `TZDIR`).
+
+To verify downloaded files:
+
+```sh
+sha256sum -c SHA256SUMS
+gh attestation verify <file> --owner capital-elle
+```
+
 ## Building cluck
 
 This repository holds two pieces, which are built separately:
@@ -105,9 +128,10 @@ Subcommands must precede their options: use `cluck build --emit-assembly x.clu`,
 `help`, use a path such as `./build` to avoid ambiguity.
 
 `--runtime-dir` (or a nonempty `CLUCK_RUNTIME_DIR`) selects a directory containing `libcluck.a`.
-Without either setting, `-lcluck` asks the host linker to search its installed library paths. The
-runtime bundles both the garbage collector and CCTZ, so no separate collector or time-zone archive
-is needed. An explicitly selected runtime is linked statically, while the executable still uses
+Without either setting, `cluck` looks for `../lib/libcluck.a` next to its own executable (as in a
+release archive or prefix install), and otherwise passes `-lcluck` so the host linker searches its
+installed library paths. The runtime bundles both the garbage collector and CCTZ, so no separate
+collector or time-zone archive is needed. An explicitly selected runtime is linked statically, while the executable still uses
 system C/C++ libraries. On macOS, `cluck link` and `cluck build` pass `-framework CoreFoundation`
 automatically for the embedded CCTZ library. Manual linking against `libcluck.a` on macOS must pass
 `-framework CoreFoundation` as well.
