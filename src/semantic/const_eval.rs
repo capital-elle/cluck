@@ -2395,7 +2395,7 @@ fn real_unparse(r: f64) -> Result<String, SemanticError> {
         Ok(format!("{sign}{whole}.{fraction}"))
     } else {
         let (first, rest) = digits.split_at(1);
-        let exponent_sign = if exponent < 0 { "-" } else { "" };
+        let exponent_sign = if exponent < 0 { "-" } else { "+" };
         Ok(format!(
             "{sign}{first}.{rest}e{exponent_sign}{:03}",
             exponent.abs()
