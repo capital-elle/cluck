@@ -1,3 +1,4 @@
+use super::files::run_with;
 use crate::{build_and_run, common};
 use std::fs;
 
@@ -47,4 +48,31 @@ fn routine_values_require_matching_signal_payloads() {
          end start_up",
         "got proctype(File_name, String) returns(Stream) signals(not_possible(String))",
     );
+}
+
+#[test]
+fn priority_queue_obeys_its_comparator_and_signals_empty() {
+    let result = build_and_run(include_str!("priority_queue.clu"));
+    assert_eq!(result, ("1 2 2 4 empty\n4 2 2 1 empty\n".into(), Some(0)));
+}
+
+#[test]
+fn formatter_wraps_and_recovers_from_bad_commands() {
+    let input = "red\n.bad ignored\nblue jay\n.br\ncat\nowl\n.nf\nlong  line\n.fi\nfin\n.\nis\n";
+    let (_dir, output) = run_with(include_str!("formatter.clu"), &[], input);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_eq!(
+        output.stdout,
+        b"red blue\njay\ncat owl\nlong  line\nfin is\n"
+    );
+    assert_eq!(
+        output.stderr,
+        b"2: bad is not a command\n11: missing command\n"
+    );
+}
+
+#[test]
+fn substitution_uses_the_longest_match_without_rescanning_output() {
+    let result = build_and_run(include_str!("substitution.clu"));
+    assert_eq!(result, ("Xb!ab\n".into(), Some(0)));
 }

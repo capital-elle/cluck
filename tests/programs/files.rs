@@ -7,7 +7,11 @@ use std::process::{Command, Output, Stdio};
 use super::common;
 
 /// Build `src` and run it in a directory holding `files`, with `input` on standard input.
-fn run_with(src: &str, files: &[(&str, &str)], input: &str) -> (tempfile::TempDir, Output) {
+pub(super) fn run_with(
+    src: &str,
+    files: &[(&str, &str)],
+    input: &str,
+) -> (tempfile::TempDir, Output) {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();
     fs::write(dir.join("main.clu"), src).unwrap();

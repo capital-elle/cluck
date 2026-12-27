@@ -1,0 +1,45 @@
+command = proc (line: string) returns (string) signals (error(string))
+    name: string := string$rest(line, 2)
+    space: int := string$indexc(' ', name)
+    if space > 0 then name := string$substr(name, 1, space - 1) end
+    if name = "" then signal error("missing command") end
+    if name = "br" cor name = "nf" cor name = "fi" then return (name) end
+    signal error(name || " is not a command")
+end command
+
+start_up = proc ()
+    width = 8
+    input: stream := stream$primary_input()
+    out: stream := stream$primary_output()
+    line: string := ""
+    fill: bool := true
+    number: int := 0
+    while ~stream$empty(input) do
+        text: string := stream$getl(input)
+        number := number + 1
+        if string$size(text) > 0 cand text[1] = '.' then
+            cmd: string := command(text)
+                except when error (why: string):
+                    stream$putl(stream$error_output(), int$unparse(number) || ": " || why)
+                    continue
+                end
+            if line ~= "" then stream$putl(out, line) line := "" end
+            if cmd ~= "br" then fill := cmd = "fi" end
+        elseif ~fill then
+            stream$putl(out, text)
+        else
+            words: stream := stream$create_input(text)
+            while ~stream$empty(words) do
+                word: string := stream$gets(words, " \n")
+                stream$getc(words)
+                if line ~= "" cand string$size(line || " " || word) > width then
+                    stream$putl(out, line)
+                    line := ""
+                end
+                if line ~= "" then line := line || " " end
+                line := line || word
+            end
+        end
+    end
+    if line ~= "" then stream$putl(out, line) end
+end start_up
