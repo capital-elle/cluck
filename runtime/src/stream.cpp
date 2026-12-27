@@ -122,7 +122,10 @@ void unread_byte(RuntimeStream *stream, int c)
 // Report why reading a character gave EOF. `error` is errno after the read.
 uint32_t signal_no_input(clu_slot *out, RuntimeStream *stream, int error)
 {
-    if (stream->terminal && error != 0) {
+    if (stream->terminal) {
+        if (!error) {
+            return end_of_file;
+        }
         return error == ENOMEM ? cluck::fail_out_of_memory(out)
                                : signal_message(out, input_not_possible, std::strerror(error));
     }
@@ -300,11 +303,40 @@ RuntimeStream *primary_input = nullptr;
 RuntimeStream *primary_output = nullptr;
 RuntimeStream *error_output = nullptr;
 
+bool standard_access(std::FILE *file)
+{
+    const int flags = fcntl(fileno(file), F_GETFL);
+    if (flags < 0) {
+        return false;
+    }
+#ifdef O_PATH
+    if (flags & O_PATH) {
+        return false;
+    }
+#endif
+    const int mode = flags & O_ACCMODE;
+    return mode == O_RDWR || mode == (file == stdin ? O_RDONLY : O_WRONLY);
+}
+
 uint32_t standard_stream(clu_slot *out, RuntimeStream *&stream, std::FILE *file)
 {
-    if (stream == nullptr) {
-        stream = cluck::new_stream(file, file == stdin, file != stdin);
-        if (stream == nullptr) {
+    if (file != stderr && !primary_input && !primary_output &&
+        cluck::same_terminal(STDIN_FILENO, STDOUT_FILENO) && standard_access(stdin) &&
+        standard_access(stdout)) {
+        // Terminal input uses read(2), so keep stdout's FILE for buffered writes.
+        auto *shared = cluck::new_stream(stdout, true, true);
+        if (!shared) {
+            return cluck::fail_out_of_memory(out);
+        }
+        if (shared->terminal_input) {
+            shared->terminal_input->fd = STDIN_FILENO;
+            primary_input = primary_output = shared;
+        }
+    }
+    if (!stream) {
+        const bool allowed = standard_access(file);
+        stream = cluck::new_stream(file, file == stdin && allowed, file != stdin && allowed);
+        if (!stream) {
             return cluck::fail_out_of_memory(out);
         }
     }
@@ -807,7 +839,7 @@ extern "C" uint32_t CLU_RT_stream_get_prompt(clu_slot *out, const void *handle)
 
 extern "C" uint32_t CLU_RT_stream_set_prompt(clu_slot *, void *handle, const void *prompt)
 {
-    cluck::set_terminal_prompt(static_cast<RuntimeStream *>(handle)->terminal,
+    cluck::set_terminal_prompt(static_cast<RuntimeStream *>(handle),
                                static_cast<const cluck::RuntimeString *>(prompt));
     return CLU_RT_NORMAL;
 }
@@ -1022,6 +1054,9 @@ extern "C" uint32_t CLU_RT_stream_close(clu_slot *out, void *handle)
     errno = 0;
     if ((standard ? detach_standard_file(file) : std::fclose(file)) != 0) {
         error = errno != 0 ? errno : EIO;
+    }
+    if (stream == primary_input && stream == primary_output) {
+        detach_standard_file(stdin);
     }
     if (stream->flush_error != 0) {
         error = stream->flush_error;

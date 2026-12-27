@@ -4,6 +4,10 @@
 
 #include <fcntl.h>
 #include <gc.h>
+#ifdef __linux__
+#include <linux/major.h>
+#include <sys/sysmacros.h>
+#endif
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
@@ -23,7 +27,7 @@ using cluck::RuntimeStream;
 using cluck::Terminal;
 using cluck::TerminalInput;
 
-// Input and output normally have different FILEs even when they share one terminal.
+// Separately opened streams can share a terminal with the primary stream.
 RuntimeStream *terminals = nullptr;
 // Bound the text retained for redisplay even if output never ends a line.
 constexpr size_t redisplay_limit = 4096;
@@ -108,30 +112,85 @@ bool change_mode(int fd, const termios &mode)
     return tcsetattr(fd, TCSANOW, &mode) == 0;
 }
 
-dev_t terminal_device(int fd)
+struct TerminalDevice
 {
-#ifdef TIOCGDEV
-    // /dev/tty and the slave it refers to have different device nodes.
-    unsigned int device;
-    if (ioctl(fd, TIOCGDEV, &device) == 0) {
+    dev_t filesystem;
+    dev_t device;
+    unsigned int master;
+    bool controlling;
+    bool detached_alias = false;
+
+    bool operator==(const TerminalDevice &) const = default;
+
+    bool same_endpoint(const TerminalDevice &other) const
+    {
+        return !detached_alias && *this != TerminalDevice{} && *this == other;
+    }
+};
+
+TerminalDevice terminal_device(int fd)
+{
+    struct stat info;
+    if (fstat(fd, &info) != 0 || !S_ISCHR(info.st_mode)) {
+        return {};
+    }
+    TerminalDevice device{info.st_dev, info.st_rdev, 0, false};
+#ifdef __linux__
+    // Independent devpts instances reuse PTY numbers. Ordinary terminals are
+    // identified by their device number wherever the node was created.
+    const auto driver = major(info.st_rdev);
+    if (driver < UNIX98_PTY_SLAVE_MAJOR ||
+        driver >= UNIX98_PTY_SLAVE_MAJOR + UNIX98_PTY_MAJOR_COUNT) {
+        device.filesystem = 0;
+    }
+    // Legacy masters have distinct device numbers and reject TIOCGPTN.
+    if (driver == PTY_MASTER_MAJOR) {
         return device;
     }
 #endif
-    struct stat info;
-    return fstat(fd, &info) == 0 && S_ISCHR(info.st_mode) ? info.st_rdev : 0;
+    // PTY masters can answer tcgetpgrp even for another session's terminal.
+#ifdef TIOCGPTN
+    unsigned int number;
+    if (ioctl(fd, TIOCGPTN, &number) == 0) {
+        device.filesystem = info.st_dev;
+        device.master = number + 1;
+        return device;
+    }
+#elif defined(TIOCPTYGNAME)
+    char name[128];
+    if (ioctl(fd, TIOCPTYGNAME, name) == 0) {
+        return device;
+    }
+#endif
+    // Only the controlling terminal can answer this query, including via /dev/tty.
+    if (tcgetpgrp(fd) >= 0) {
+        return {0, 0, 0, true};
+    }
+#ifdef __linux__
+    if (info.st_rdev == makedev(TTYAUX_MAJOR, 0)) {
+        unsigned int endpoint;
+        if (ioctl(fd, TIOCGDEV, &endpoint) != 0) {
+            return {};
+        }
+        device.device = endpoint;
+        device.detached_alias = true;
+    }
+#endif
+    return device;
 }
 
-int display_fd(const Terminal *terminal)
+int display_fd(const RuntimeStream *stream)
 {
+    const auto device = terminal_device(fileno(stream->file));
     for (int fd : {STDOUT_FILENO, STDERR_FILENO}) {
         const int flags = fcntl(fd, F_GETFL);
         if (flags >= 0 && (flags & O_ACCMODE) != O_RDONLY &&
-            terminal_device(fd) == terminal->device) {
+            device.same_endpoint(terminal_device(fd))) {
             return fd;
         }
     }
     for (auto *s = terminals; s; s = s->next_terminal_stream) {
-        if (s->terminal == terminal) {
+        if (s->terminal == stream->terminal) {
             const int fd = fileno(s->file);
             const int flags = fcntl(fd, F_GETFL);
             if (flags >= 0 && (flags & O_ACCMODE) != O_RDONLY) {
@@ -414,12 +473,25 @@ bool edit_unit(RuntimeStream *stream, Keys &keys, int screen, std::string_view p
     return true;
 }
 
-bool flush_terminal(Terminal *terminal)
+bool flush_terminal(const RuntimeStream *reader)
 {
     int error = 0;
     for (auto *s = terminals; s; s = s->next_terminal_stream) {
+        if (!s->writable) {
+            continue;
+        }
+        if (s->terminal != reader->terminal) {
+            // After setsid, /dev/tty still identifies the device but not its devpts
+            // filesystem. Flush a possible match without sharing buffers or close.
+            const auto input = terminal_device(reader->terminal_input->fd);
+            const auto output = terminal_device(fileno(s->file));
+            if (!(input.detached_alias || output.detached_alias) || input.device != output.device ||
+                input.master || output.master) {
+                continue;
+            }
+        }
         errno = 0;
-        if (s->terminal == terminal && s->writable && std::fflush(s->file) != 0) {
+        if (std::fflush(s->file) != 0) {
             error = errno ? errno : EIO;
             std::clearerr(s->file);
         }
@@ -452,7 +524,7 @@ bool refill(RuntimeStream *stream, bool image, const std::string_view *unit)
     }
     input->next = 0;
     input->draft_end = 0;
-    const int fd = fileno(stream->file);
+    const int fd = input->fd;
     if (!reserve(input, 4096) || tcgetattr(fd, &original) != 0) {
         return false;
     }
@@ -465,7 +537,7 @@ bool refill(RuntimeStream *stream, bool image, const std::string_view *unit)
     }
 
     const bool canonical = original.c_lflag & ICANON;
-    const int screen = direct ? -1 : display_fd(terminal);
+    const int screen = direct ? -1 : display_fd(stream);
     const bool redisplay = screen >= 0 && !prompt.empty() && (original.c_lflag & ECHO);
     const bool pending =
         terminal->first != terminal->last || terminal->queued_mode != KeyMode::none;
@@ -479,7 +551,7 @@ bool refill(RuntimeStream *stream, bool image, const std::string_view *unit)
     if (!complete && !pending && (direct || editing) && !keys.begin()) {
         return false;
     }
-    if (!flush_terminal(terminal)) {
+    if (!flush_terminal(stream)) {
         return false;
     }
     if (!direct) {
@@ -507,7 +579,7 @@ bool refill(RuntimeStream *stream, bool image, const std::string_view *unit)
     input->end = input->eof ? 0 : count;
     if (!image && direct && input->end) {
         if ((original.c_lflag & ECHO) && terminal->pending_mode != KeyMode::echoed &&
-            !echo_input(display_fd(terminal), {reinterpret_cast<char *>(input->bytes), 1})) {
+            !echo_input(display_fd(stream), {reinterpret_cast<char *>(input->bytes), 1})) {
             return false;
         }
         if (input->bytes[0] == '\n') {
@@ -518,14 +590,23 @@ bool refill(RuntimeStream *stream, bool image, const std::string_view *unit)
 }
 } // namespace
 
+bool cluck::same_terminal(int first, int second)
+{
+    if (!isatty(first) || !isatty(second)) {
+        return false;
+    }
+    const auto device = terminal_device(first);
+    return device.same_endpoint(terminal_device(second));
+}
+
 bool cluck::attach_terminal(RuntimeStream *stream)
 {
     const int fd = fileno(stream->file);
     if (!isatty(fd)) {
         return true;
     }
-    const dev_t device = terminal_device(fd);
-    if (!device) {
+    const auto device = terminal_device(fd);
+    if (device == TerminalDevice{}) {
         return true;
     }
     if (stream->readable) {
@@ -534,11 +615,13 @@ bool cluck::attach_terminal(RuntimeStream *stream)
             return false;
         }
         *stream->terminal_input = {};
+        stream->terminal_input->fd = fd;
         stream->terminal_input->buffered = true;
     }
     stream->output_buffered = stream->writable && stream->file != stderr;
     for (auto *s = terminals; s; s = s->next_terminal_stream) {
-        if (s->terminal->device == device) {
+        // A process can acquire its controlling terminal after opening a stream.
+        if (device.same_endpoint(terminal_device(fileno(s->file)))) {
             stream->terminal = s->terminal;
             break;
         }
@@ -549,7 +632,6 @@ bool cluck::attach_terminal(RuntimeStream *stream)
             return false;
         }
         *stream->terminal = {};
-        stream->terminal->device = device;
     }
     if (stream->readable && !stream->terminal->pending) {
         stream->terminal->pending =
@@ -571,7 +653,7 @@ bool cluck::attach_terminal(RuntimeStream *stream)
 
 void cluck::detach_terminal(RuntimeStream *stream)
 {
-    if (changed_fd == fileno(stream->file)) {
+    if (stream->terminal_input && changed_fd == stream->terminal_input->fd) {
         restore_terminal();
         changed_fd = -1;
     }
@@ -585,10 +667,10 @@ void cluck::detach_terminal(RuntimeStream *stream)
     stream->terminal_input = nullptr;
 }
 
-void cluck::set_terminal_prompt(Terminal *terminal, const RuntimeString *prompt)
+void cluck::set_terminal_prompt(RuntimeStream *stream, const RuntimeString *prompt)
 {
-    if (terminal && display_fd(terminal) >= 0) {
-        terminal->prompt = prompt;
+    if (stream->terminal && display_fd(stream) >= 0) {
+        stream->terminal->prompt = prompt;
     }
 }
 

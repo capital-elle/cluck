@@ -364,18 +364,12 @@ TEST(StreamRuntimeTest, WritingToAStreamThatCannotBeWrittenSignalsNotPossible)
     std::fclose(input);
 }
 
-TEST(StreamRuntimeTest, StandardStreamsHaveTheirOwnDirections)
+TEST(StreamRuntimeTest, ErrorOutputIsWriteOnly)
 {
-    void *input = normal([](clu_slot *out) { return CLU_RT_stream_primary_input(out); }).p;
     void *error = normal([](clu_slot *out) { return CLU_RT_stream_error_output(out); }).p;
-    EXPECT_EQ(static_cast<cluck::RuntimeStream *>(input)->file, stdin);
     EXPECT_EQ(static_cast<cluck::RuntimeStream *>(error)->file, stderr);
-    EXPECT_TRUE(ask(CLU_RT_stream_can_read, input));
-    EXPECT_FALSE(ask(CLU_RT_stream_can_write, input));
     EXPECT_FALSE(ask(CLU_RT_stream_can_read, error));
     EXPECT_TRUE(ask(CLU_RT_stream_can_write, error));
-    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_putc(out, input, 'x'); }),
-              "stream is not open for writing");
 }
 
 TEST(StreamRuntimeTest, ImageWritesKeepEveryByteInOrder)
