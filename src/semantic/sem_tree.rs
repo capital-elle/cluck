@@ -325,9 +325,7 @@ fn push_field_pairs<'a>(
     right: &'a [Field],
     worklist: &mut Vec<(&'a TypeSpec, &'a TypeSpec)>,
 ) -> bool {
-    if left.len() != right.len() {
-        return false;
-    }
+    debug_assert_eq!(left.len(), right.len());
     for (lhs, rhs) in left.iter().zip(right.iter()) {
         if lhs.name != rhs.name {
             return false;
@@ -343,6 +341,9 @@ fn push_arc_fields<'a>(
     seen_fields: &mut HashSet<(usize, usize)>,
     worklist: &mut Vec<(&'a TypeSpec, &'a TypeSpec)>,
 ) -> bool {
+    if a.0.len() != b.0.len() {
+        return false;
+    }
     Arc::ptr_eq(a, b)
         || !seen_fields.insert(unordered_addrs(a, b))
         || push_field_pairs(&a.0, &b.0, worklist)
@@ -1354,19 +1355,23 @@ mod tests {
         fn samples() -> Vec<TypeSpec> {
             use TypeSpec::*;
 
+            let parameter = |owner: &str, name: &str| {
+                Parameter(Arc::new(FormalId {
+                    owner: owner.into(),
+                    name: name.into(),
+                }))
+            };
             let signature = Arc::new(RoutineType {
                 args: vec![Int],
                 results: vec![Bool],
                 signals: vec![],
             });
             let elem = Arc::new(Int);
-            let fields = Arc::new(
-                Fields::new(vec![Field {
-                    name: "x".into(),
-                    typ: Int,
-                }])
-                .unwrap(),
-            );
+            let field = |name: &str| Field {
+                name: name.into(),
+                typ: Int,
+            };
+            let fields = Arc::new(Fields::new(vec![field("x")]).unwrap());
             let cluster = |name: &str, typ, n| {
                 Cluster(Arc::new(ClusterType {
                     name: name.into(),
@@ -1374,10 +1379,9 @@ mod tests {
                 }))
             };
             vec![
-                Parameter(Arc::new(FormalId {
-                    owner: "p".into(),
-                    name: "t".into(),
-                })),
+                parameter("p", "t"),
+                parameter("q", "t"),
+                parameter("p", "u"),
                 Null,
                 Bool,
                 Int,
@@ -1397,6 +1401,7 @@ mod tests {
                 Oneof(fields.clone()),
                 Variant(fields.clone()),
                 Struct(fields),
+                Record(Arc::new(Fields::new(vec![field("x"), field("y")]).unwrap())),
                 cluster("c", Int, 1),
                 cluster("d", Int, 1),
                 cluster("c", Bool, 1),
@@ -1404,12 +1409,14 @@ mod tests {
             ]
         }
 
-        // Build each side independently so pointer identity cannot decide equality.
+        // Compare both shared payloads across variants and independently built types.
         let left = samples();
         let right = samples();
-        for (i, lhs) in left.iter().enumerate() {
-            for (j, rhs) in right.iter().enumerate() {
-                assert_eq!(lhs == rhs, i == j, "{lhs:?} vs {rhs:?}");
+        for other in [&left, &right] {
+            for (i, lhs) in left.iter().enumerate() {
+                for (j, rhs) in other.iter().enumerate() {
+                    assert_eq!(lhs == rhs, i == j, "{lhs:?} vs {rhs:?}");
+                }
             }
         }
     }
