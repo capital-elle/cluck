@@ -320,9 +320,10 @@ mod tests {
 
     use super::*;
     use crate::codegen::outcome::{FAILURE, NORMAL};
+    use crate::semantic::instance::ClusterType;
     use crate::semantic::sem_tree::{
-        Expression, Field, Module, Primary, Procedure, RoutineBody, Statement, TopLevelItem,
-        TypedExpression,
+        Expression, Field, FormalId, Module, Primary, Procedure, RoutineBody, RoutineType,
+        Statement, TopLevelItem, TypedExpression,
     };
     use crate::testing::utils::{analyze_str, jit_engine, snapshot_codegen_context, string_bytes};
 
@@ -438,18 +439,35 @@ mod tests {
         ]);
         assert!(is_pointer_free(&all_scalars));
 
-        let inner_scalar_record = TypeSpec::Record(fields(&[("x", TypeSpec::Int)]));
-        let inner_scalar_struct = TypeSpec::Struct(fields(&[("x", TypeSpec::Int)]));
+        let scalar_fields = || fields(&[("x", TypeSpec::Int)]);
+        let routine = || {
+            Arc::new(RoutineType {
+                args: vec![],
+                results: vec![],
+                signals: vec![],
+            })
+        };
 
         for pointer_type in [
             TypeSpec::String,
+            TypeSpec::Any,
             TypeSpec::Array(Arc::new(TypeSpec::Int)),
-            inner_scalar_record,
-            inner_scalar_struct,
+            TypeSpec::Sequence(Arc::new(TypeSpec::Int)),
+            TypeSpec::Record(scalar_fields()),
+            TypeSpec::Struct(scalar_fields()),
+            TypeSpec::Oneof(scalar_fields()),
+            TypeSpec::Variant(scalar_fields()),
+            TypeSpec::Procedure(routine()),
+            TypeSpec::Iterator(routine()),
             TypeSpec::Date,
             TypeSpec::FileName,
             TypeSpec::Istream,
             TypeSpec::Stream,
+            TypeSpec::Cluster(Arc::new(ClusterType::from("point".to_owned()))),
+            TypeSpec::Parameter(Arc::new(FormalId {
+                owner: "set".to_owned(),
+                name: "t".to_owned(),
+            })),
         ] {
             let mixed = fields(&[("n", TypeSpec::Int), ("p", pointer_type.clone())]);
             assert!(

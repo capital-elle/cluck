@@ -741,7 +741,8 @@ mod tests {
 
     #[test]
     fn element_size_is_the_number_of_bytes_that_hold_the_value() {
-        use crate::semantic::sem_tree::{Field, Fields};
+        use crate::semantic::instance::ClusterType;
+        use crate::semantic::sem_tree::{Field, Fields, RoutineType};
 
         let fields = || {
             Arc::new(
@@ -752,6 +753,13 @@ mod tests {
                 .unwrap(),
             )
         };
+        let routine = || {
+            Arc::new(RoutineType {
+                args: vec![],
+                results: vec![],
+                signals: vec![],
+            })
+        };
         let sizes = [
             (TypeSpec::Null, 1),
             (TypeSpec::Bool, 1),
@@ -759,15 +767,38 @@ mod tests {
             (TypeSpec::Int, 8),
             (TypeSpec::Real, 8),
             (TypeSpec::String, 8),
+            (TypeSpec::Any, 8),
             (TypeSpec::Date, 8),
             (TypeSpec::FileName, 8),
+            (TypeSpec::Istream, 8),
+            (TypeSpec::Stream, 8),
             (array(TypeSpec::Int), 8),
+            (TypeSpec::Sequence(Arc::new(TypeSpec::Char)), 8),
             (TypeSpec::Record(fields()), 8),
             (TypeSpec::Struct(fields()), 8),
+            (TypeSpec::Oneof(fields()), 8),
+            (TypeSpec::Variant(fields()), 8),
+            (TypeSpec::Procedure(routine()), 8),
+            (TypeSpec::Iterator(routine()), 8),
+            (
+                TypeSpec::Cluster(Arc::new(ClusterType::from("point".to_owned()))),
+                8,
+            ),
         ];
         for (typ, size) in sizes {
             assert_eq!(element_size(&typ), size, "element size of {typ}");
         }
+    }
+
+    #[test]
+    #[should_panic(expected = "a formal has dynamic width")]
+    fn a_type_parameter_has_no_static_element_size() {
+        use crate::semantic::sem_tree::FormalId;
+
+        element_size(&TypeSpec::Parameter(Arc::new(FormalId {
+            owner: "set".to_owned(),
+            name: "t".to_owned(),
+        })));
     }
 
     #[test]
