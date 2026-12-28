@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::{back_end, front_end, semantic, Cli};
+use crate::{Cli, back_end, front_end, semantic};
 
 /// A source file that's made it through lexing and parsing, paired with its path so later
 /// phases (library building, codegen) can report which file they're working on.

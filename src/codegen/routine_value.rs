@@ -5,14 +5,14 @@
 //! whole program, so comparing two values compares addresses. `entry` takes `inst` and then every
 //! argument as a word, so a caller needs to know only the routine's signature.
 
+use inkwell::AddressSpace;
 use inkwell::module::Linkage;
 use inkwell::types::{BasicTypeEnum, FunctionType, StructType};
 use inkwell::values::{BasicMetadataValueEnum, FunctionValue, GlobalValue, PointerValue};
-use inkwell::AddressSpace;
 
 use super::builtin::decode_word;
 use super::error::CodeGenError;
-use super::outcome::{routine_type, Callee};
+use super::outcome::{Callee, routine_type};
 use super::{CodeGenContext, Outputs, Signature};
 use crate::semantic::sem_tree::{LinkTarget, TypeSpec};
 

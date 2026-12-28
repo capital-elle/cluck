@@ -12,7 +12,7 @@ use super::outcome::{self, load_slot, store_slot};
 use super::typespec::LLVMTypes;
 use super::{CodeGen, CodeGenContext};
 use crate::semantic::builtins::{
-    ComponentOp, ResolvedOp, ONEOF_NEW, RECORD_CONSTRUCTOR_NEW, STRUCT_CONSTRUCTOR_NEW, VARIANT_NEW,
+    ComponentOp, ONEOF_NEW, RECORD_CONSTRUCTOR_NEW, ResolvedOp, STRUCT_CONSTRUCTOR_NEW, VARIANT_NEW,
 };
 use crate::semantic::sem_tree::{Field, FieldInit, Fields, TypeSpec};
 
@@ -312,7 +312,7 @@ fn validate_field_coverage(
 
 #[cfg(test)]
 mod tests {
-    use std::alloc::{alloc_zeroed, dealloc, Layout};
+    use std::alloc::{Layout, alloc_zeroed, dealloc};
     use std::cell::RefCell;
     use std::sync::Arc;
 
@@ -694,7 +694,7 @@ mod tests {
             assert_eq!(slots[2] as i64, -42); // c: int -42
             assert_eq!(slots[3], 0); // d: null nil
             assert_eq!(f64::from_bits(slots[4]), 2.5); // e: real 2.5
-                                                       // SAFETY: slot 5 holds the constant string literal pointer emitted in the JIT module.
+            // SAFETY: slot 5 holds the constant string literal pointer emitted in the JIT module.
             assert_eq!(unsafe { string_bytes(slots[5]) }, b"hi");
         });
     }

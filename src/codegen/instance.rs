@@ -8,10 +8,10 @@ use crate::semantic::builtins::ResolvedOp;
 use crate::semantic::instance::{Actual, ClusterType, Instance, Node};
 use crate::semantic::requirements::{Operations, Source};
 use crate::semantic::sem_tree::{FormalId, OwnVar, Parameter, TypeSpec};
+use inkwell::AddressSpace;
 use inkwell::module::Linkage;
 use inkwell::types::StructType;
 use inkwell::values::{BasicMetadataValueEnum, FunctionValue, GlobalValue, IntValue, PointerValue};
-use inkwell::AddressSpace;
 
 type Result<T> = std::result::Result<T, CodeGenError>;
 

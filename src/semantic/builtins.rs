@@ -886,7 +886,7 @@ impl ResolvedOp {
 
     /// The exceptions this operation declares (not including `failure`), with the types of the
     /// values each carries.
-    pub fn signals(&self) -> impl Iterator<Item = (&'static str, &'static [TypeSpec])> {
+    pub fn signals(&self) -> impl Iterator<Item = (&'static str, &'static [TypeSpec])> + use<> {
         self.op.signals.iter().map(|&name| {
             // Only `not_possible(string)` carries a value among the built-in signals.
             let types: &'static [TypeSpec] = if name == "not_possible" {
@@ -937,12 +937,11 @@ impl ResolvedOp {
 impl fmt::Display for ResolvedOp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.op)?;
-        if let Some(index) = self.selector {
-            if let Some(fields) = self.owner.fields() {
-                if let Some(field) = fields.as_slice().get(index) {
-                    f.write_str(&field.name)?;
-                }
-            }
+        if let Some(index) = self.selector
+            && let Some(fields) = self.owner.fields()
+            && let Some(field) = fields.as_slice().get(index)
+        {
+            f.write_str(&field.name)?;
         }
         Ok(())
     }
@@ -1018,12 +1017,11 @@ pub(super) fn signature(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
         if op.owner != owner_type {
             continue;
         }
-        if let Some(field_name) = name.strip_prefix(op.name) {
-            if !field_name.is_empty() {
-                if let Some(index) = fields.position(field_name) {
-                    return ResolvedOp::selecting(op, owner.clone(), index);
-                }
-            }
+        if let Some(field_name) = name.strip_prefix(op.name)
+            && !field_name.is_empty()
+            && let Some(index) = fields.position(field_name)
+        {
+            return ResolvedOp::selecting(op, owner.clone(), index);
         }
     }
     None

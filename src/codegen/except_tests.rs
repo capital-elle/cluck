@@ -3,13 +3,13 @@
 
 use inkwell::context::Context;
 
-use super::{proc_symbol, CodeGen, CodeGenError};
+use super::{CodeGen, CodeGenError, proc_symbol};
 use crate::semantic::sem_tree::{
     Body, Expression, HandlerArgs, OthersHandler, Primary, Statement, TopLevelItem, TypeSpec,
     TypedExpression, WhenHandler,
 };
 use crate::testing::utils::{
-    analyze_str, proc1, snapshot_codegen_context, string_bytes, with_jit, TEST_SLOTS,
+    TEST_SLOTS, analyze_str, proc1, snapshot_codegen_context, string_bytes, with_jit,
 };
 
 #[test]

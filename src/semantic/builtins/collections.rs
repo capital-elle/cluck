@@ -1,6 +1,6 @@
 use super::{
-    runtime_op, BuiltinType, Implementation, InlineOp, OpType, Operation, RuntimeFn, BOOL, BOUNDS,
-    ELEM, INT, INTS, OWNER, OWNERS,
+    BOOL, BOUNDS, BuiltinType, ELEM, INT, INTS, Implementation, InlineOp, OWNER, OWNERS, OpType,
+    Operation, RuntimeFn, runtime_op,
 };
 
 pub static ARRAY_CREATE: Operation = array_op(

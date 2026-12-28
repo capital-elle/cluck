@@ -7,8 +7,8 @@ use inkwell::execution_engine::ExecutionEngine;
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::testing::utils::{
-    analyze_str, jit_engine, proc0, proc1, proc1_outcome, proc2, proc2_outcome,
-    read_sibling_fixture, string_bytes, with_jit, TEST_SLOTS,
+    TEST_SLOTS, analyze_str, jit_engine, proc0, proc1, proc1_outcome, proc2, proc2_outcome,
+    read_sibling_fixture, string_bytes, with_jit,
 };
 
 const FIXTURE: &str = "test_inputs/good/real_operations.clu";
@@ -39,19 +39,19 @@ fn with_engine(run: impl FnOnce(&ExecutionEngine)) {
     with_fixture(FIXTURE, run);
 }
 
-fn unary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(f64) -> f64 + 'a {
+fn unary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(f64) -> f64 + use<'a> {
     // SAFETY: the fixture's unary real procs take one CLU real (f64) and return one.
     let function = unsafe { proc1::<f64>(engine, name) };
     move |a| f64::from_bits(function(a))
 }
 
-fn binary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(f64, f64) -> f64 + 'a {
+fn binary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(f64, f64) -> f64 + use<'a> {
     // SAFETY: the fixture's binary real procs take two CLU reals (f64) and return one.
     let function = unsafe { proc2::<f64, f64>(engine, name) };
     move |a, b| f64::from_bits(function(a, b))
 }
 
-fn to_int<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(f64) -> i64 + 'a {
+fn to_int<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(f64) -> i64 + use<'a> {
     // SAFETY: the fixture's conversions to int take one CLU real (f64) and return a CLU int.
     let function = unsafe { proc1::<f64>(engine, name) };
     move |a| function(a) as i64

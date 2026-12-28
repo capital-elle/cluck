@@ -13,7 +13,7 @@
 use std::sync::Arc;
 
 use super::builtins::{
-    self, Operation, ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH, SEQUENCE_CONSTRUCTOR_ADDH,
+    self, ARRAY_CREATE, CONSTRUCTOR_ADDH, Operation, ResolvedOp, SEQUENCE_CONSTRUCTOR_ADDH,
     SEQUENCE_NEW,
 };
 use super::sem_tree::{

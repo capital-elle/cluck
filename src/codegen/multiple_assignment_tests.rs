@@ -7,9 +7,9 @@ use std::cell::RefCell;
 
 use inkwell::context::Context;
 
-use super::{proc_symbol, CodeGen, CodeGenContext};
+use super::{CodeGen, CodeGenContext, proc_symbol};
 use crate::back_end::setup_target;
-use crate::testing::utils::{analyze_str, jit_engine, slots_returned_by, string_bytes, TEST_SLOTS};
+use crate::testing::utils::{TEST_SLOTS, analyze_str, jit_engine, slots_returned_by, string_bytes};
 
 const STAMP: &str = "stamp = proc (n: int) returns (array[int])
                          return (array[int]$[n:])
@@ -33,7 +33,7 @@ unsafe extern "C" fn mock_create(out: *mut usize, low: i64, _elem_size: i64) -> 
         stamps.push(low);
         stamps.len()
     });
-    out.write(handle);
+    unsafe { out.write(handle) };
     0
 }
 

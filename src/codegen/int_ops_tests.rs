@@ -7,8 +7,8 @@ use inkwell::execution_engine::ExecutionEngine;
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::testing::utils::{
-    analyze_str, jit_engine, proc0, proc1, proc1_outcome, proc2, proc2_outcome,
-    read_sibling_fixture, string_bytes, TEST_SLOTS,
+    TEST_SLOTS, analyze_str, jit_engine, proc0, proc1, proc1_outcome, proc2, proc2_outcome,
+    read_sibling_fixture, string_bytes,
 };
 
 const FIXTURE: &str = "test_inputs/good/int_operations.clu";
@@ -51,19 +51,19 @@ fn with_engine(run: impl FnOnce(&ExecutionEngine)) {
 type CheckedOp = fn(i64, i64) -> Option<i64>;
 type Comparison = fn(&i64, &i64) -> bool;
 
-fn nullary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn() -> i64 + 'a {
+fn nullary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn() -> i64 + use<'a> {
     // SAFETY: the fixture's nullary procs take no arguments and return one CLU int (i64).
     let function = unsafe { proc0(engine, name) };
     move || function() as i64
 }
 
-fn unary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(i64) -> i64 + 'a {
+fn unary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(i64) -> i64 + use<'a> {
     // SAFETY: the fixture's unary procs take one CLU int (i64) and return one.
     let function = unsafe { proc1::<i64>(engine, name) };
     move |a| function(a) as i64
 }
 
-fn binary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(i64, i64) -> i64 + 'a {
+fn binary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(i64, i64) -> i64 + use<'a> {
     // SAFETY: the fixture's binary procs take two CLU ints (i64) and return one.
     let function = unsafe { proc2::<i64, i64>(engine, name) };
     move |a, b| function(a, b) as i64

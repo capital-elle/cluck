@@ -1,6 +1,6 @@
 //! The Abstract Syntax tree for the CLU language.  The CLU specification provides the eBNF for
 //! the language. These items are used to represent that structure in memory.
-use crate::lex::{token::Precedence, CluChar, CluReal, CluString, SourceSpan, Token};
+use crate::lex::{CluChar, CluReal, CluString, SourceSpan, Token, token::Precedence};
 use std::fmt;
 
 /// An AST node paired structurally with its optional source location.

@@ -16,7 +16,7 @@ use super::real_ops::emit_real_op;
 use super::record::emit_component_op;
 use super::record_ops::{emit_helper_call, emit_identity};
 use super::typespec::LLVMTypes;
-use super::{to_call_arg, CodeGen, CodeGenContext};
+use super::{CodeGen, CodeGenContext, to_call_arg};
 use crate::parser::ast;
 use crate::semantic::builtins::{
     BuiltinType, Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn,
@@ -115,7 +115,7 @@ pub(super) fn actual_expression_type(
                         .borrow()
                         .get(name)
                         .map(|routine| routine.signature.value_type())
-                        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
+                        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()));
                 }
                 Primary::BuiltinRef(op) => return Ok(op.value_type()),
                 Primary::Force(target) => return Ok(TypeSpec::force(target.clone())),
@@ -129,7 +129,7 @@ pub(super) fn actual_expression_type(
                 Primary::CharLiteral(_) => return Ok(TypeSpec::Char),
                 Primary::StringLiteral(_) => return Ok(TypeSpec::String),
                 Primary::Identifier(name) | Primary::CheckedIdentifier(name) => {
-                    return context.symbol_type(name)
+                    return context.symbol_type(name);
                 }
                 Primary::Invocation { target, .. } => {
                     return match context.proc_signature(target)?.results.as_slice() {
@@ -516,8 +516,8 @@ mod tests {
 
     use super::*;
     use crate::codegen::array_constructor_tests::{
-        run_build, run_module,
         Call::{Addh, Create},
+        run_build, run_module,
     };
     use crate::semantic::builtins::{ARRAY_CREATE, CONSTRUCTOR_ADDH};
     use crate::semantic::sem_tree::{

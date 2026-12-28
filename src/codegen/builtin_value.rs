@@ -6,7 +6,7 @@ use inkwell::module::Linkage;
 use inkwell::values::{FunctionValue, GlobalValue};
 
 use super::error::CodeGenError;
-use super::module::{signature_type, RoutineDef};
+use super::module::{RoutineDef, signature_type};
 use super::routine_value::{emit_adapter, entry_type, shared_record};
 use super::{CodeGenContext, Outputs, Signature};
 use crate::semantic::builtins::{Implementation, OpType, ResolvedOp};
@@ -197,12 +197,12 @@ pub(super) fn shared_entry<'c>(
         Implementation::Inline(InlineOp::Union(UnionOp::Is)) => "CLU_RT_tagged_is",
         Implementation::Inline(InlineOp::Union(UnionOp::Value)) => "CLU_RT_tagged_value",
         Implementation::Iterator(_) => {
-            return emit_adapter(name, iterator_function(op, c)?, &iterator_signature(op)?, c)
+            return emit_adapter(name, iterator_function(op, c)?, &iterator_signature(op)?, c);
         }
         Implementation::Runtime(_)
             if matches!(op.owner(), TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) =>
         {
-            return emit_procedure_entry(op, name, &[], c)
+            return emit_procedure_entry(op, name, &[], c);
         }
         Implementation::Runtime(_) => {
             let id = Arc::new(FormalId {

@@ -1,4 +1,4 @@
-use super::{runtime_op, BuiltinType, OpType, Operation, BOOL, INT, OWNER, OWNERS, STRING};
+use super::{BOOL, BuiltinType, INT, OWNER, OWNERS, OpType, Operation, STRING, runtime_op};
 
 pub const CLOCKS: &[(&str, &str)] = &[("now", "CLU_RT_now"), ("now_utc", "CLU_RT_now_utc")];
 

@@ -11,7 +11,7 @@ mod typespec;
 use std::fmt;
 
 use crate::lex::token_stream::TokenError;
-use crate::lex::{token::TokenKind, SourceSpan, Token, TokenStream};
+use crate::lex::{SourceSpan, Token, TokenStream, token::TokenKind};
 pub use equate::parse_equate_file;
 pub use module::parse_module;
 

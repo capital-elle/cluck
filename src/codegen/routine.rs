@@ -1,9 +1,9 @@
 //! Code generation for routines and routine bodies.
 
+use super::CodeGenContext;
 use super::error::CodeGenError;
 use super::statement::codegen_statements;
 use super::typespec::LLVMTypes;
-use super::CodeGenContext;
 use crate::semantic::sem_tree;
 
 use inkwell::module::Linkage;

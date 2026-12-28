@@ -3,7 +3,7 @@
 
 use crate::lex::{Token, TokenStream};
 
-use super::{ast, cover, expression::parse_constant, ParseError, SyntaxExpectation};
+use super::{ParseError, SyntaxExpectation, ast, cover, expression::parse_constant};
 
 /// Parse the `{ equate }` list at the start of a body or routine body.
 /// equate = idn "=" (constant | type_set)

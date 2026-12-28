@@ -2,22 +2,22 @@
 
 use std::collections::HashSet;
 
+use inkwell::AddressSpace;
 use inkwell::llvm_sys::core::LLVMSetSection;
 use inkwell::module::Linkage;
 use inkwell::types::{BasicTypeEnum, FunctionType};
 use inkwell::values::{AnyValue, AnyValueEnum, AsValueRef, FunctionValue, GlobalValue};
-use inkwell::AddressSpace;
 
 use super::builtin::decode_word;
 use super::error::CodeGenError;
 use super::expression::codegen_string_literal;
 use super::outcome::{
-    caller_buffer, return_status, routine_storage, routine_type, store_slot, FAILURE, NORMAL,
+    FAILURE, NORMAL, caller_buffer, return_status, routine_storage, routine_type, store_slot,
 };
 use super::routine::bind_own_vars;
 use super::routine_value::{define_record, emit_adapter, routine_record};
 use super::typespec::LLVMTypes;
-use super::{iter_symbol, proc_symbol, CodeGen, CodeGenContext, FunctionState, Outputs, Signature};
+use super::{CodeGen, CodeGenContext, FunctionState, Outputs, Signature, iter_symbol, proc_symbol};
 use crate::semantic::sem_tree::{self, LinkTarget};
 
 fn top_level_name(item: &sem_tree::TopLevelItem) -> &str {
@@ -392,7 +392,7 @@ impl RoutineDef<'_> {
                 Some(typ) => {
                     return Err(CodeGenError::BuildFailed(format!(
                         "formal '{name}' converts from {typ}, which is not a cluster type"
-                    )))
+                    )));
                 }
             };
             let var = context.build_entry_alloca(decl.typ.to_basic_type(context), name)?;
@@ -624,10 +624,11 @@ mod tests {
                 let symbol = f.get_name().to_string_lossy();
                 !symbol.starts_with(&proc_symbol(name)) && !symbol.starts_with(&iter_symbol(name))
             }));
-            assert!(context.module.get_functions().any(|f| f
-                .get_name()
-                .to_bytes()
-                .starts_with(format!("CLU_v1_generic_{name}$").as_bytes())));
+            assert!(context.module.get_functions().any(|f| {
+                f.get_name()
+                    .to_bytes()
+                    .starts_with(format!("CLU_v1_generic_{name}$").as_bytes())
+            }));
         }
     }
 
@@ -650,11 +651,13 @@ mod tests {
         module.codegen(&context).unwrap();
         context.module.verify().unwrap();
         assert!(context.module.get_function("CLU_RT_now").is_some());
-        assert!(context.routines.borrow()["now"]
-            .function
-            .get_name()
-            .to_bytes()
-            .starts_with(b"CLU_v1_proc_now$"));
+        assert!(
+            context.routines.borrow()["now"]
+                .function
+                .get_name()
+                .to_bytes()
+                .starts_with(b"CLU_v1_proc_now$")
+        );
     }
 
     #[test]
@@ -729,10 +732,12 @@ mod tests {
             module.codegen(&context).unwrap_err(),
             CodeGenError::SymbolAlreadyDefined("tick".into())
         );
-        assert!(context
-            .module
-            .get_functions()
-            .all(|f| !f.get_name().to_bytes().starts_with(b"CLU_v1_proc_tick$")));
+        assert!(
+            context
+                .module
+                .get_functions()
+                .all(|f| !f.get_name().to_bytes().starts_with(b"CLU_v1_proc_tick$"))
+        );
 
         let mut wrong_yield = prototype.clone();
         wrong_yield.outputs = Outputs::Yields(vec![TypeSpec::String]);

@@ -10,7 +10,7 @@ use cluck::semantic::{
     analyzer::Analyzer,
     library::{Library, LibraryError},
 };
-use cluck::{front_end, Cli};
+use cluck::{Cli, front_end};
 
 fn fixture(relative: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(relative)

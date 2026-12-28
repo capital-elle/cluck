@@ -1,6 +1,6 @@
 use super::{
-    identity_ops, runtime_op, BuiltinType, Implementation, OpType, Operation, RuntimeFn, BOOL,
-    CHAR, INT, OWNER, STRING,
+    BOOL, BuiltinType, CHAR, INT, Implementation, OWNER, OpType, Operation, RuntimeFn, STRING,
+    identity_ops, runtime_op,
 };
 
 const NOT_POSSIBLE: &[&str] = &["not_possible"];

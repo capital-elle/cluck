@@ -7,14 +7,14 @@ use super::instance::builtin_record;
 use super::record::codegen_field_constructor;
 use super::routine_value::named_record;
 use super::statement::evaluate;
-use super::{codegen_call, CodeGen, CodeGenContext};
+use super::{CodeGen, CodeGenContext, codegen_call};
 use crate::parser::ast;
 use crate::semantic::sem_tree;
 
+use inkwell::AddressSpace;
 use inkwell::basic_block::BasicBlock;
 use inkwell::module::Linkage;
 use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
-use inkwell::AddressSpace;
 
 pub(super) const UNDESUGARED_OPERATOR_ERROR: &str =
     "operator reached codegen without being desugared";

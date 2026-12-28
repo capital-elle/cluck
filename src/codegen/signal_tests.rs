@@ -3,14 +3,14 @@
 
 use inkwell::context::Context;
 
-use super::{proc_symbol, CodeGen, CodeGenError};
+use super::{CodeGen, CodeGenError, proc_symbol};
 use crate::semantic::library::Library;
 use crate::semantic::sem_tree::{
     Expression, Primary, Statement, TopLevelItem, TypeSpec, TypedExpression,
 };
 use crate::testing::utils::{
-    analyze_str, analyze_with_library, register_str, snapshot_codegen_context, string_bytes,
-    with_jit, TEST_SLOTS,
+    TEST_SLOTS, analyze_str, analyze_with_library, register_str, snapshot_codegen_context,
+    string_bytes, with_jit,
 };
 
 const UNWRITTEN: u64 = 0xdead_beef_dead_beef;

@@ -1,7 +1,7 @@
 //! The platform `main` function, which runs a program's `start_up` procedure.
 
 use super::error::CodeGenError;
-use super::{outcome, CodeGenContext};
+use super::{CodeGenContext, outcome};
 use crate::semantic::sem_tree;
 
 impl CodeGenContext<'_> {

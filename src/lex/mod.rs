@@ -72,7 +72,7 @@ impl LexicalError {
 #[cfg(test)]
 mod tests {
     use crate::assert_pretty_snapshot;
-    use crate::lex::token::{lex_src, lex_src_or_die, Token};
+    use crate::lex::token::{Token, lex_src, lex_src_or_die};
     use crate::lex::{CluChar, CluReal, CluString, LexicalError, SourceSpan};
     use crate::testing::utils::for_each_fixture;
 

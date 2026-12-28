@@ -1,12 +1,12 @@
 //! Inline code for the `int` operations (Appendix II, section 3).
 
-use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
 use inkwell::IntPredicate;
+use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
 
+use super::CodeGenContext;
 use super::error::CodeGenError;
 use super::inkwell_utils::intrinsic_function;
 use super::outcome::raise_if;
-use super::CodeGenContext;
 use crate::semantic::builtins::IntOp;
 
 pub fn emit_int_op<'ctx>(

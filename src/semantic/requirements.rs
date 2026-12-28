@@ -4,7 +4,7 @@ use super::analyzer::{Analyzer, Binding};
 use super::builtins::{self, ResolvedOp};
 use super::const_eval::{Callee, Evaluator};
 use super::error::SemanticError::{self, InvalidActuals};
-use super::instance::{substitute, Actual, Arguments, Instance};
+use super::instance::{Actual, Arguments, Instance, substitute};
 use super::sem_tree::{ExceptionSpec, FormalId, Parameter, RoutineType, TypeSpec};
 use crate::parser::ast;
 use std::sync::Arc;
@@ -102,7 +102,7 @@ impl Analyzer<'_> {
                         "'{}' in a where clause must be a type parameter",
                         parameter.node
                     ))
-                    .at(parameter.span))
+                    .at(parameter.span));
                 }
             };
             let evaluator = Evaluator::new(self);
@@ -126,11 +126,11 @@ impl Analyzer<'_> {
                     Some(Binding::TypeSet(set)) => (set.clone(), name.span),
                     Some(_) => {
                         return Err(InvalidActuals(format!("'{}' is not a type set", name.node))
-                            .at(name.span))
+                            .at(name.span));
                     }
                     None => {
                         return Err(InvalidActuals(format!("unknown type set '{}'", name.node))
-                            .at(name.span))
+                            .at(name.span));
                     }
                 },
             };
@@ -248,7 +248,7 @@ impl Analyzer<'_> {
                     return Err(InvalidActuals(format!(
                         "operation name cannot depend on type parameter '{}'",
                         id.name
-                    )))
+                    )));
                 }
                 TypeSpec::Cluster(c) => {
                     work.extend(c.actuals.iter().filter_map(Actual::as_type));
@@ -315,7 +315,7 @@ impl Analyzer<'_> {
     }
 
     // The cluster's slots are a stable prefix, including in its own initializers.
-    pub(super) fn requirements(&self, name: &str) -> impl Iterator<Item = &Requirement> {
+    pub(super) fn requirements(&self, name: &str) -> impl Iterator<Item = &Requirement> + use<'_> {
         name.split_once('$')
             .and_then(|(c, _)| self.lib.requirements.get(c))
             .into_iter()
@@ -400,10 +400,10 @@ impl Analyzer<'_> {
     /// if code generation never builds the value.
     pub(super) fn record_operations(&self, operations: &Operations) {
         for record in &operations.records {
-            if let Source::Compiled { name, .. } = &record.source {
-                if let Some((cluster, operation)) = name.split_once('$') {
-                    self.record_routine(Callee::operation(cluster, operation));
-                }
+            if let Source::Compiled { name, .. } = &record.source
+                && let Some((cluster, operation)) = name.split_once('$')
+            {
+                self.record_routine(Callee::operation(cluster, operation));
             }
         }
     }

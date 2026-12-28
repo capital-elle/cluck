@@ -165,11 +165,19 @@ impl fmt::Display for SemanticError {
         match self {
             SemanticError::Located { error, span } => write!(f, "{error} at {span}"),
             SemanticError::UndefinedSymbol(name) => write!(f, "undefined symbol '{name}'"),
-            SemanticError::SignatureConstant(name) => write!(f, "unresolved signature constant '{name}'"),
+            SemanticError::SignatureConstant(name) => {
+                write!(f, "unresolved signature constant '{name}'")
+            }
             SemanticError::InvalidActuals(message) => f.write_str(message),
             SemanticError::MissingParameters(name) => write!(f, "'{name}' requires parameters"),
-            SemanticError::ParameterOperand(name) => write!(f, "parameter '{name}' cannot be an operand in a constant expression"),
-            SemanticError::InvalidParameterType(typ) => write!(f, "invalid parameter type {typ}, expected type, int, real, bool, char, string or null"),
+            SemanticError::ParameterOperand(name) => write!(
+                f,
+                "parameter '{name}' cannot be an operand in a constant expression"
+            ),
+            SemanticError::InvalidParameterType(typ) => write!(
+                f,
+                "invalid parameter type {typ}, expected type, int, real, bool, char, string or null"
+            ),
             SemanticError::DuplicateSymbol(name) => write!(f, "duplicate symbol '{name}'"),
             SemanticError::DuplicateTag(name) => write!(f, "duplicate tag '{name}'"),
             SemanticError::UnknownTag { typ, name } => {
@@ -179,7 +187,10 @@ impl fmt::Display for SemanticError {
                 write!(f, "tagcase has no arm for tag '{name}' of type {typ}")
             }
             SemanticError::UnreachableOthers(typ) => {
-                write!(f, "tagcase names every tag of type {typ}, so it cannot have an others arm")
+                write!(
+                    f,
+                    "tagcase names every tag of type {typ}, so it cannot have an others arm"
+                )
             }
             SemanticError::NotATaggedUnion(typ) => {
                 write!(f, "tagcase needs a oneof or variant, but got type {typ}")
@@ -189,7 +200,10 @@ impl fmt::Display for SemanticError {
                 write!(f, "duplicate exception '{name}' in signals clause")
             }
             SemanticError::FailureInSignals => {
-                write!(f, "'failure' is implicit and can't be listed in a signals clause")
+                write!(
+                    f,
+                    "'failure' is implicit and can't be listed in a signals clause"
+                )
             }
             SemanticError::DuplicateHandler(name) => {
                 write!(f, "duplicate handler for '{name}'")
@@ -220,9 +234,7 @@ impl fmt::Display for SemanticError {
                     "wrong number of return values: expected {expected}, got {got}"
                 )
             }
-            SemanticError::YieldOutsideIterator => {
-                f.write_str("'yield' outside of an iterator")
-            }
+            SemanticError::YieldOutsideIterator => f.write_str("'yield' outside of an iterator"),
             SemanticError::YieldCountMismatch { expected, got } => {
                 write!(
                     f,
@@ -272,7 +284,10 @@ impl fmt::Display for SemanticError {
                 name,
                 expected,
                 got,
-            } => write!(f, "'{name}' takes {expected} arguments, but was given {got}"),
+            } => write!(
+                f,
+                "'{name}' takes {expected} arguments, but was given {got}"
+            ),
             SemanticError::Unsupported(what) => write!(f, "unsupported: {what}"),
             SemanticError::OutsideLoop(stmt) => write!(f, "'{stmt}' outside of a loop"),
             SemanticError::AssignToConstant(name) => {
@@ -290,13 +305,20 @@ impl fmt::Display for SemanticError {
             SemanticError::NotProcedureType(typ) => write!(f, "cannot call a value of type {typ}"),
             SemanticError::NotCallable(name) => write!(f, "'{name}' is not a procedure"),
             SemanticError::NotAnIterator(name) => write!(f, "'{name}' is not an iterator"),
-            SemanticError::ForVariableCountMismatch { expected, got } =>
-                write!(f, "wrong number of loop variables: expected {expected}, got {got}"),
+            SemanticError::ForVariableCountMismatch { expected, got } => write!(
+                f,
+                "wrong number of loop variables: expected {expected}, got {got}"
+            ),
             SemanticError::IteratorCall(name) => {
-                write!(f, "iterator '{name}' can only be invoked by a for statement")
+                write!(
+                    f,
+                    "iterator '{name}' can only be invoked by a for statement"
+                )
             }
             SemanticError::NotAType(name) => write!(f, "'{name}' is not a type"),
-            SemanticError::TypeSetAsValue(name) => write!(f, "type set '{name}' cannot be used as a value"),
+            SemanticError::TypeSetAsValue(name) => {
+                write!(f, "type set '{name}' cannot be used as a value")
+            }
             SemanticError::NotAValue(name) => write!(f, "'{name}' is a type, not a value"),
             SemanticError::SequenceLowBound => {
                 f.write_str("a sequence constructor takes no low bound")

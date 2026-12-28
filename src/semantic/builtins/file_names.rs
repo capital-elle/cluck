@@ -1,4 +1,4 @@
-use super::{runtime_op, BuiltinType, OpType, Operation, BOOL, OWNER, OWNERS, STRING};
+use super::{BOOL, BuiltinType, OWNER, OWNERS, OpType, Operation, STRING, runtime_op};
 
 const fn file_name_op(
     name: &'static str,

@@ -8,10 +8,10 @@
 use inkwell::values::{AnyValue, AnyValueEnum, FloatValue, IntValue};
 use inkwell::{FloatPredicate, IntPredicate};
 
+use super::CodeGenContext;
 use super::error::CodeGenError;
 use super::inkwell_utils::intrinsic_function;
 use super::outcome::raise_if;
-use super::CodeGenContext;
 use crate::semantic::builtins::RealOp;
 
 pub fn emit_real_op<'ctx>(

@@ -4,7 +4,7 @@ use std::ptr;
 
 use inkwell::context::Context;
 
-use super::{iter_symbol, CodeGen, CodeGenError};
+use super::{CodeGen, CodeGenError, iter_symbol};
 use crate::semantic::sem_tree::TopLevelItem;
 use crate::testing::utils::{
     analyze_str, call_with_slots, snapshot_codegen_context, string_bytes, with_jit,

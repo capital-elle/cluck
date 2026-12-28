@@ -4,7 +4,7 @@
 //! Each test starts a new JIT, so its own variables start out uninitialized.
 
 use super::proc_symbol;
-use crate::testing::utils::{proc0, proc1, string_bytes, with_jit, TEST_SLOTS};
+use crate::testing::utils::{TEST_SLOTS, proc0, proc1, string_bytes, with_jit};
 
 #[test]
 fn own_variables_keep_their_values_and_initialize_once() {

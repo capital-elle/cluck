@@ -313,10 +313,10 @@ impl Library {
 
     fn hide_shadowed_procedures(&mut self, module: &ast::Module) {
         for item in &module.components {
-            if let Some((&name, procedure)) = RUNTIME_PROCS.get_key_value(item.node.name()) {
-                if procedure.policy == ShadowPolicy::Shadowable {
-                    self.hidden_runtime.insert(name);
-                }
+            if let Some((&name, procedure)) = RUNTIME_PROCS.get_key_value(item.node.name())
+                && procedure.policy == ShadowPolicy::Shadowable
+            {
+                self.hidden_runtime.insert(name);
             }
         }
     }
@@ -987,7 +987,9 @@ mod tests {
     fn bare_generic_cluster_is_rejected_before_and_after_registration() {
         use crate::testing::utils::parse_str;
         let mut library = Library::new();
-        let cluster = parse_str("box = cluster [t: type] is get rep = t get = proc (x: cvt) returns (t) return (x) end get end box");
+        let cluster = parse_str(
+            "box = cluster [t: type] is get rep = t get = proc (x: cvt) returns (t) return (x) end get end box",
+        );
         let user = parse_str("read = proc (x: box) end read");
         library.declare_clusters("box", &cluster).unwrap();
         for registered in [false, true] {

@@ -7,11 +7,11 @@ use std::cell::RefCell;
 
 use inkwell::context::Context;
 
-use super::{proc_symbol, CodeGen, CodeGenContext};
+use super::{CodeGen, CodeGenContext, proc_symbol};
 use crate::back_end::setup_target;
 use crate::semantic::sem_tree;
 use crate::testing::utils::{
-    analyze_str, jit_engine, proc0, snapshot_codegen_context, string_bytes, TEST_SLOTS,
+    TEST_SLOTS, analyze_str, jit_engine, proc0, snapshot_codegen_context, string_bytes,
 };
 
 /// One call that a compiled program made into the mock runtime.
@@ -41,7 +41,7 @@ unsafe extern "C" fn mock_create(out: *mut usize, low: i64, elem_size: i64) -> u
             .filter(|call| matches!(call, Create { .. }))
             .count()
     });
-    out.write(handle);
+    unsafe { out.write(handle) };
     0
 }
 
@@ -52,7 +52,7 @@ unsafe extern "C" fn mock_create(out: *mut usize, low: i64, elem_size: i64) -> u
 /// `out` must point to an outcome buffer, as it does when compiled code calls this.
 unsafe extern "C" fn mock_addh(out: *mut usize, array: usize, element: u64) -> u32 {
     CALLS.with_borrow_mut(|calls| calls.push(Addh { array, element }));
-    out.write(array);
+    unsafe { out.write(array) };
     0
 }
 
@@ -240,9 +240,11 @@ fn ir_for_an_empty_constructor_does_not_reference_addh() {
         snapshot_codegen_context(&llvm_ctx, "clu_module"),
     );
 
-    assert!(!codegen_ctx
-        .get_ir()
-        .contains("CLU_RT_array_constructor_addh"));
+    assert!(
+        !codegen_ctx
+            .get_ir()
+            .contains("CLU_RT_array_constructor_addh")
+    );
 }
 
 #[test]
@@ -450,10 +452,13 @@ fn string_elements_are_passed_as_pointers() {
                return (array[string]$["hello"])
            end build"#,
         |_, calls| {
-            let [Create {
-                low: 1,
-                elem_size: 8,
-            }, Addh { array: 1, element }] = *calls
+            let [
+                Create {
+                    low: 1,
+                    elem_size: 8,
+                },
+                Addh { array: 1, element },
+            ] = *calls
             else {
                 panic!("unexpected runtime calls: {calls:?}");
             };
@@ -488,7 +493,11 @@ fn string_literals_keep_embedded_and_trailing_nul_bytes() {
                return (array[string]$["", "a\000\377\000"])
            end build"#,
         |_, calls| {
-            let [Create { .. }, Addh { element: empty, .. }, Addh { element: nul, .. }] = *calls
+            let [
+                Create { .. },
+                Addh { element: empty, .. },
+                Addh { element: nul, .. },
+            ] = *calls
             else {
                 panic!("unexpected runtime calls: {calls:?}");
             };
@@ -624,9 +633,10 @@ fn clu_proc_spelled_like_a_runtime_symbol_is_a_different_function() {
                    return (CLU_RT_array_constructor_addh(array[int]$[1], 2))
                end build";
     let ir = compile(src, snapshot_codegen_context(&llvm_ctx, "clu_module")).get_ir();
-    assert!(ir.lines().any(|line| line
-        .starts_with("define i32 @\"CLU_v1_proc_clu_rt_array_constructor_addh$")
-        && line.ends_with("(ptr %out, ptr %a, i64 %word) {")));
+    assert!(ir.lines().any(|line| {
+        line.starts_with("define i32 @\"CLU_v1_proc_clu_rt_array_constructor_addh$")
+            && line.ends_with("(ptr %out, ptr %a, i64 %word) {")
+    }));
     assert!(ir.contains("declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)"));
 
     // Only the constructor's element reaches the runtime. The explicit call runs the CLU proc.
@@ -666,7 +676,7 @@ static OUT_OF_ROOM: Message = Message {
 ///
 /// `out` must point to an outcome buffer, as it does when compiled code calls this.
 unsafe extern "C" fn failing_create(out: *mut usize, _low: i64, _elem_size: i64) -> u32 {
-    out.write(&OUT_OF_ROOM as *const Message as usize);
+    unsafe { out.write(&OUT_OF_ROOM as *const Message as usize) };
     1
 }
 

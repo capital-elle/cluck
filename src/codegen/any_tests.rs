@@ -32,21 +32,21 @@ static OUT_OF_MEMORY: Message = Message {
 
 unsafe extern "C" fn box_any(out: *mut u64, typ: *const u8, value: u64) -> u32 {
     let Some(left) = BOXES_LEFT.get().checked_sub(1) else {
-        *out = std::ptr::addr_of!(OUT_OF_MEMORY) as u64;
+        unsafe { *out = std::ptr::addr_of!(OUT_OF_MEMORY) as u64 };
         return FAILURE as u32;
     };
     BOXES_LEFT.set(left);
     // Nothing frees a box, as in a program that never collects.
-    *out = Box::into_raw(Box::new(Any { typ, value })) as u64;
+    unsafe { *out = Box::into_raw(Box::new(Any { typ, value })) as u64 };
     NORMAL as u32
 }
 
 unsafe extern "C" fn force(out: *mut u64, target: *const u8, any: u64) -> u32 {
-    let any = &*(any as *const Any);
+    let any = unsafe { &*(any as *const Any) };
     if any.typ != target {
         return FIRST_SIGNAL as u32;
     }
-    *out = any.value;
+    unsafe { *out = any.value };
     NORMAL as u32
 }
 
@@ -79,8 +79,7 @@ fn run(src: &str, limit: usize) -> u64 {
     let int = context.module.get_global("CLU_RT_type_int").unwrap();
     engine.add_global_mapping(&int.as_pointer_value(), INT.as_ptr() as usize);
     // SAFETY: every test's `run` takes no arguments and returns one int.
-    let result = unsafe { proc0(&engine, "run")() };
-    result
+    unsafe { proc0(&engine, "run")() }
 }
 
 #[test]

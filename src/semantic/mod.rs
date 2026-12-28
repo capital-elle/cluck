@@ -87,9 +87,11 @@ mod tests {
         src.push_str("c400 = cluster is other rep = int other = proc () end other end c400\n");
         src.push_str("c401 = cluster is other rep = int other = proc () end other end c401\n");
         let error = analyze_str(&src).0.unwrap_err();
-        assert!(error
-            .to_string()
-            .ends_with("type c400 has no operation 'test'"));
+        assert!(
+            error
+                .to_string()
+                .ends_with("type c400 has no operation 'test'")
+        );
     }
 
     #[test]

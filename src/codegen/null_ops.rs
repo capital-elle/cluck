@@ -2,8 +2,8 @@
 
 use inkwell::values::{AnyValue, AnyValueEnum};
 
-use super::error::CodeGenError;
 use super::CodeGenContext;
+use super::error::CodeGenError;
 use crate::semantic::builtins::NullOp;
 
 pub fn emit_null_op<'ctx>(

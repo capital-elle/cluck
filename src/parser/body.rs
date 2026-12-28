@@ -3,10 +3,10 @@
 use crate::lex::{Token, TokenStream};
 
 use super::{
+    ParseError,
     ast::{self, Body, RoutineBody},
     equate::parse_equate_list,
     statement::{parse_basic_statement, parse_statement},
-    ParseError,
 };
 
 /// Parse a body as its equates followed by a sequence of statements.

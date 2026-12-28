@@ -4,18 +4,18 @@
 
 use std::collections::HashSet;
 
+use inkwell::IntPredicate;
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, FunctionValue, PointerValue};
-use inkwell::IntPredicate;
 
 use super::builtin::emit_builtin;
 use super::error::CodeGenError;
+use super::outcome::{NORMAL, store_slot};
 use super::outcome::{call_routine, caller_buffer, load_slot, return_status, routine_type};
-use super::outcome::{store_slot, NORMAL};
 use super::record::{allocate, load_field, store_field};
 use super::typespec::LLVMTypes;
-use super::{to_call_arg, CodeGenContext};
-use crate::semantic::builtins::{lookup, HelperOp, Implementation, ResolvedOp};
+use super::{CodeGenContext, to_call_arg};
+use crate::semantic::builtins::{HelperOp, Implementation, ResolvedOp, lookup};
 use crate::semantic::sem_tree::{Fields, TypeSpec};
 
 /// Address identity for records, variants and procedures.
@@ -274,12 +274,12 @@ fn emit_compare<'ctx>(
     return_helper_value(bool_type.const_int(1, false).into(), result_type, context)?;
 
     // Keep the short-circuit false block at the end of the function after any component calls.
-    if let Some(last_bb) = function.get_last_basic_block() {
-        if last_bb != false_block {
-            false_block.move_after(last_bb).map_err(|()| {
-                CodeGenError::BuildFailed("failed to reorder false block".to_owned())
-            })?;
-        }
+    if let Some(last_bb) = function.get_last_basic_block()
+        && last_bb != false_block
+    {
+        false_block
+            .move_after(last_bb)
+            .map_err(|()| CodeGenError::BuildFailed("failed to reorder false block".to_owned()))?;
     }
     context.builder.position_at_end(false_block);
     return_helper_value(bool_type.const_zero().into(), result_type, context)
