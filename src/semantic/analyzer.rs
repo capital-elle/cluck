@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
+use crate::error::ResultExt;
 use crate::lex::{CluReal, SourceSpan};
 use crate::parser::ast;
 
@@ -456,14 +457,14 @@ impl<'lib> Analyzer<'lib> {
             match &item.node {
                 ast::TopLevelItem::Procedure(procedure) => {
                     self.resolve_signature(procedure.into(), &mut signatures)
-                        .map_err(|error| error.at(item.span))?;
+                        .at(item.span)?;
                 }
                 ast::TopLevelItem::Iterator(iterator) => {
                     self.resolve_signature(iterator.into(), &mut signatures)
-                        .map_err(|error| error.at(item.span))?;
+                        .at(item.span)?;
                 }
                 ast::TopLevelItem::Cluster(cluster) => {
-                    check_cluster_heading(cluster).map_err(|error| error.at(item.span))?;
+                    check_cluster_heading(cluster).at(item.span)?;
                     self.in_cluster(cluster, |analyzer, parameters| {
                         let requirements =
                             analyzer.resolve_requirements(&cluster.restrictions, &[])?;
@@ -480,11 +481,11 @@ impl<'lib> Analyzer<'lib> {
                         for routine in &cluster.routines {
                             analyzer
                                 .resolve_signature((&routine.node).into(), &mut signatures)
-                                .map_err(|error| error.at(routine.span))?;
+                                .at(routine.span)?;
                         }
                         Ok(())
                     })
-                    .map_err(|error| error.at(item.span))?;
+                    .at(item.span)?;
                 }
             }
         }
@@ -543,7 +544,7 @@ impl<'lib> Analyzer<'lib> {
             for name in &group.names {
                 self.ensure_no_lexical_binding(&name.node)
                     .and_then(|()| self.declare_local(&name.node))
-                    .map_err(|e| e.at(name.span))?;
+                    .at(name.span)?;
                 let binding = match (&group.kind, registered.next()) {
                     (ast::ParameterKind::Type, None) if self.defers_constants() => {
                         Binding::Type(TypeSpec::Parameter(Arc::new(FormalId {
@@ -595,7 +596,7 @@ impl<'lib> Analyzer<'lib> {
                 ast::ParameterKind::Type => None,
                 ast::ParameterKind::Constant(typ) => {
                     let span = group.names.first().and_then(|name| name.span);
-                    let typ = self.process_typespec(typ).map_err(|e| e.at(span))?;
+                    let typ = self.process_typespec(typ).at(span)?;
                     if !matches!(
                         typ,
                         TypeSpec::Int
@@ -701,21 +702,15 @@ impl<'lib> Analyzer<'lib> {
                 analyzer.bind_module_equates(ast, index)?;
                 match &item.node {
                     ast::TopLevelItem::Procedure(p) => {
-                        let procedure = analyzer
-                            .process_procedure(p)
-                            .map_err(|error| error.at(item.span))?;
+                        let procedure = analyzer.process_procedure(p).at(item.span)?;
                         tli_list.push(TopLevelItem::Procedure(procedure));
                     }
                     ast::TopLevelItem::Iterator(it) => {
-                        let iterator = analyzer
-                            .process_iterator(it)
-                            .map_err(|error| error.at(item.span))?;
+                        let iterator = analyzer.process_iterator(it).at(item.span)?;
                         tli_list.push(TopLevelItem::Iterator(iterator));
                     }
                     ast::TopLevelItem::Cluster(c) => {
-                        let cluster = analyzer
-                            .process_cluster(c)
-                            .map_err(|error| error.at(item.span))?;
+                        let cluster = analyzer.process_cluster(c).at(item.span)?;
                         tli_list.push(TopLevelItem::Cluster(cluster));
                     }
                 }
@@ -801,7 +796,7 @@ impl<'lib> Analyzer<'lib> {
                             outputs,
                             &signature.signals,
                         )
-                        .map_err(|error| error.at(routine.span))
+                        .at(routine.span)
                 })
                 .collect::<Result<_, _>>()?;
             Ok((own_vars, routines))
@@ -949,7 +944,7 @@ impl<'lib> Analyzer<'lib> {
                     analyzer
                         .ensure_no_lexical_binding(name)
                         .and_then(|()| analyzer.declare_local(name))
-                        .map_err(|error| error.at(routine.span))?;
+                        .at(routine.span)?;
                     analyzer
                         .cur_scope()
                         .insert(name.to_owned(), Binding::Procedure);
@@ -1136,10 +1131,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Vec<OwnVar>, SemanticError> {
         own_vars
             .iter()
-            .map(|own_var| {
-                self.process_own_var(&own_var.node)
-                    .map_err(|error| error.at(own_var.span))
-            })
+            .map(|own_var| self.process_own_var(&own_var.node).at(own_var.span))
             .collect()
     }
 
@@ -1396,8 +1388,7 @@ impl<'lib> Analyzer<'lib> {
             if !seen.insert(name.as_str()) {
                 return Err(SemanticError::DuplicateResignal(name.clone()).at(names.span));
             }
-            let types =
-                resolve_signal_types(signals, name).map_err(|error| error.at(names.span))?;
+            let types = resolve_signal_types(signals, name).at(names.span)?;
             // The implicit handler declares the heading's types, so a `cvt` value is the rep
             // inside the routine and is converted again as it is signalled (§12.3, §13.3).
             let cvt = self.cur_cvt.signals.get(name).cloned().unwrap_or_default();
@@ -1418,13 +1409,13 @@ impl<'lib> Analyzer<'lib> {
             |analyzer| {
                 analyzer
                     .process_statement(&statement.node)
-                    .map_err(|error| error.at(statement.span))
+                    .at(statement.span)
             },
         )?;
 
         let mut handlers = Vec::with_capacity(resolved.len());
         for ((name, types, inside, cvt), entry) in resolved.into_iter().zip(frame.handlers) {
-            check_handler_types(&inside, &entry.caught).map_err(|error| error.at(names.span))?;
+            check_handler_types(&inside, &entry.caught).at(names.span)?;
             let mut vars = Vec::with_capacity(types.len());
             let mut values = Vec::with_capacity(types.len());
             for (index, ((typ, inside), cvt)) in types.iter().zip(inside).zip(cvt).enumerate() {
@@ -1470,7 +1461,7 @@ impl<'lib> Analyzer<'lib> {
             |analyzer| {
                 analyzer
                     .process_statement(&statement.node)
-                    .map_err(|error| error.at(statement.span))
+                    .at(statement.span)
             },
         )?;
         check_duplicate_handlers(handlers)?;
@@ -1484,7 +1475,7 @@ impl<'lib> Analyzer<'lib> {
             self.enter_handler(entry.incoming, &before);
             let resolved = self
                 .process_when_handler(&handler.node, &entry.caught)
-                .map_err(|error| error.at(handler.span))?;
+                .at(handler.span)?;
             if reachable {
                 after.fallthrough(&resolved.body, &self.assigned);
             }
@@ -1496,7 +1487,7 @@ impl<'lib> Analyzer<'lib> {
             self.enter_handler(incoming, &before);
             let resolved = self
                 .process_others_handler(&handler.node)
-                .map_err(|error| error.at(handler.span))?;
+                .at(handler.span)?;
             if reachable {
                 after.fallthrough(&resolved.body, &self.assigned);
             }
@@ -1799,17 +1790,14 @@ impl<'lib> Analyzer<'lib> {
             self.assigned.clone_from(&before);
             let resolved_arm = self
                 .process_tag_arm(&subject.typ, &tags, &mut covered, &arm.node)
-                .map_err(|error| error.at(arm.span))?;
+                .at(arm.span)?;
             after.fallthrough(&resolved_arm.body, &self.assigned);
             resolved.push(resolved_arm);
         }
         self.assigned.clone_from(&before);
         let uncovered = tags.iter().zip(&covered).find(|&(_, &covered)| !covered);
         let others = match (others, uncovered) {
-            (Some(others), Some(_)) => Some(
-                self.process_body(&others.node)
-                    .map_err(|error| error.at(others.span))?,
-            ),
+            (Some(others), Some(_)) => Some(self.process_body(&others.node).at(others.span)?),
             (Some(others), None) => {
                 return Err(
                     SemanticError::UnreachableOthers(subject.typ.to_string()).at(others.span)
@@ -1916,7 +1904,7 @@ impl<'lib> Analyzer<'lib> {
             };
             let call = analyzer
                 .process_call(target, args, CallKind::Iterator)
-                .map_err(|error| error.at(call.span))?;
+                .at(call.span)?;
             let results = call.returns();
             if vars.len() != results.len() {
                 return Err(SemanticError::ForVariableCountMismatch {
@@ -1987,10 +1975,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Vec<Statement>, SemanticError> {
         let mut out = Vec::with_capacity(statements.len());
         for s in statements {
-            out.push(
-                self.process_statement(&s.node)
-                    .map_err(|error| error.at(s.span))?,
-            );
+            out.push(self.process_statement(&s.node).at(s.span)?);
         }
         Ok(out)
     }
@@ -2008,8 +1993,7 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         ast: &ast::SpannedExpression,
     ) -> Result<TypedExpression, SemanticError> {
-        self.process_expression_node(&ast.node)
-            .map_err(|error| error.at(ast.span))
+        self.process_expression_node(&ast.node).at(ast.span)
     }
 
     fn process_expression_node(
@@ -2598,7 +2582,7 @@ impl<'lib> Analyzer<'lib> {
             let value = self.process_expression(&group.value)?;
             for &index in &indices {
                 self.check_inclusion(&value.typ, &spec_fields.as_slice()[index].typ)
-                    .map_err(|error| error.at(group.value.span))?;
+                    .at(group.value.span)?;
             }
             resolved_fields.push(FieldInit { indices, value });
         }
@@ -3021,7 +3005,7 @@ impl<'lib> Analyzer<'lib> {
         want: &TypeSpec,
     ) -> Result<TypedExpression, SemanticError> {
         let exp = self.process_expression(ast)?;
-        self.include(exp, want).map_err(|error| error.at(ast.span))
+        self.include(exp, want).at(ast.span)
     }
 
     fn process_declaration(&self, ast: &ast::Decl) -> Result<Decl, SemanticError> {
@@ -3060,9 +3044,7 @@ impl<'lib> Analyzer<'lib> {
         let resolved =
             self.resolve_type_operation(operand.typ.clone(), builtins::unary_operation(op), &[])?;
         check_argument_count(&resolved, 1, resolved.args().len())?;
-        let operand = self
-            .include(operand, &resolved.args()[0])
-            .map_err(|error| error.at(span))?;
+        let operand = self.include(operand, &resolved.args()[0]).at(span)?;
         let typ = single_result(&resolved, resolved.returns())?.clone();
         self.record_operation_call(&resolved);
         Ok(unary_expression(op, operand, typ, resolved.callee()))
@@ -3080,9 +3062,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<(TypedExpression, TypeSpec, TypeSpec, Option<Primary>), SemanticError> {
         let resolved = self.resolve_type_operation(left.typ.clone(), target.name, &[])?;
         check_argument_count(&resolved, 2, resolved.args().len())?;
-        let left = self
-            .include(left, &resolved.args()[0])
-            .map_err(|error| error.at(span))?;
+        let left = self.include(left, &resolved.args()[0]).at(span)?;
         let result_typ = single_result(&resolved, resolved.returns())?.clone();
         self.record_operation_call(&resolved);
         let right_want = resolved.args()[1].clone();

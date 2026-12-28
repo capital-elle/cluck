@@ -1,6 +1,7 @@
 //! Functionality related to parsing statements.  This includes the various types of statements that
 //! CLU supports.
 
+use crate::error::ResultExt;
 use crate::lex::{Token, TokenStream};
 
 use super::{
@@ -20,8 +21,7 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatem
     let span = statement.span;
     loop {
         if ts.eat_if(&Token::Except) {
-            let ExceptHandlers { handlers, others } =
-                parse_except_handlers(ts).map_err(|error| error.at(span))?;
+            let ExceptHandlers { handlers, others } = parse_except_handlers(ts).at(span)?;
             ts.skip_semi();
             statement = ast::Spanned::new(
                 ast::Statement::Except {
@@ -33,7 +33,7 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatem
             );
         } else if ts.eat_if(&Token::Resignal) {
             let names_span = ts.previous_span();
-            let names = parse_name_list(ts).map_err(|error| error.at(span))?;
+            let names = parse_name_list(ts).at(span)?;
             ts.skip_semi();
             statement = ast::Spanned::new(
                 ast::Statement::Resignal {
@@ -55,7 +55,7 @@ pub(super) fn parse_basic_statement(
     ts: &mut TokenStream,
 ) -> Result<Option<ast::SpannedStatement>, ParseError> {
     let span = ts.current_span();
-    let statement = parse_statement_inner(ts).map_err(|error| error.at(span))?;
+    let statement = parse_statement_inner(ts).at(span)?;
     if statement.is_some() {
         ts.skip_semi();
     }

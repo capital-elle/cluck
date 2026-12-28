@@ -6,6 +6,7 @@ use super::const_eval::{Callee, Evaluator};
 use super::error::SemanticError::{self, InvalidActuals};
 use super::instance::{Actual, Arguments, Instance, substitute};
 use super::sem_tree::{ExceptionSpec, FormalId, Parameter, RoutineType, TypeSpec};
+use crate::error::ResultExt;
 use crate::parser::ast;
 use std::sync::Arc;
 
@@ -149,14 +150,14 @@ impl Analyzer<'_> {
                 }
                 let bindings: Vec<_> = args.iter().map(|(p, a)| (p, a)).collect();
                 self.check_requirements(None, &check.node.name, &bindings)
-                    .map_err(|e| e.at(use_span))?;
+                    .at(use_span)?;
             }
             for req in &set.requirements {
                 // Only using a set in an interface can make a cluster restrict itself.
                 if matches!(restriction.kind, ast::RestrictionKind::InNamed(_)) {
                     for arg in &req.actuals {
                         self.check_operation_argument(arg, self.interface_cluster())
-                            .map_err(|e| e.at(span))?;
+                            .at(span)?;
                     }
                 }
                 add_requirement(
@@ -168,7 +169,7 @@ impl Analyzer<'_> {
                         ..req.clone()
                     },
                 )
-                .map_err(|e| e.at(span))?;
+                .at(span)?;
             }
         }
         Ok(result)
@@ -185,9 +186,7 @@ impl Analyzer<'_> {
     ) -> Result<(), SemanticError> {
         for declaration in declarations {
             let span = declaration.operations.first().and_then(|op| op.name.span);
-            let typ = evaluator
-                .typespec(&declaration.typ)
-                .map_err(|e| e.at(span))?;
+            let typ = evaluator.typespec(&declaration.typ).at(span)?;
             if !matches!(typ, TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) {
                 return Err(InvalidActuals(format!(
                     "expected a routine type in where clause, got {typ}"
@@ -197,8 +196,7 @@ impl Analyzer<'_> {
             for op in &declaration.operations {
                 let actuals = evaluator.operation_arguments(&op.arguments)?;
                 for (actual, arg) in actuals.iter().zip(&op.arguments) {
-                    self.check_operation_argument(actual, owner)
-                        .map_err(|e| e.at(arg.span))?;
+                    self.check_operation_argument(actual, owner).at(arg.span)?;
                 }
                 add_requirement(
                     inherited,
@@ -210,7 +208,7 @@ impl Analyzer<'_> {
                         typ: typ.clone(),
                     },
                 )
-                .map_err(|e| e.at(op.name.span))?;
+                .at(op.name.span)?;
             }
         }
         Ok(())

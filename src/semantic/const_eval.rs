@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::decimal::{CluReal, split_sign};
+use crate::error::ResultExt;
 use crate::lex::{CluChar, CluString, SourceSpan};
 use crate::parser::ast;
 
@@ -884,8 +885,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 }
                 EquateValue::Deferred(key)
             } else {
-                self.equate(&equate.node.value)
-                    .map_err(|e| e.at(equate.span))?
+                self.equate(&equate.node.value).at(equate.span)?
             };
             let checks = &mut self.pending_checks.get_mut()[first_check..];
             let routine_checks = &mut self.routine_checks.get_mut()[first_routine_check..];
@@ -967,7 +967,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             let operations = self
                 .analyzer
                 .check_requirements(Some(&local), &check.node.name, &bindings)
-                .map_err(|e| e.at(check.span))?;
+                .at(check.span)?;
             self.analyzer.record_operations(&operations);
         }
         Ok(Arc::new(TypeSet {
@@ -1001,7 +1001,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                     Err(_) => self
                         .identifier(&name.node)
                         .map(EquateValue::Constant)
-                        .map_err(|e| e.at(name.span)),
+                        .at(name.span),
                 }
             }
         }
@@ -1043,7 +1043,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             None => {
                 self.analyzer
                     .check_requirements(None, name, &bindings)
-                    .map_err(|e| e.at(span))?;
+                    .at(span)?;
             }
         }
         Ok(TypeSpec::Cluster(cluster))
@@ -1090,10 +1090,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         }
         args.iter()
             .enumerate()
-            .map(|(i, arg)| {
-                self.actual(&arg.node, parameters.get(i))
-                    .map_err(|e| e.at(arg.span))
-            })
+            .map(|(i, arg)| self.actual(&arg.node, parameters.get(i)).at(arg.span))
             .collect()
     }
 
@@ -1197,7 +1194,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         args: &[Argument],
     ) -> Result<Vec<Actual>, SemanticError> {
         args.iter()
-            .map(|arg| self.actual(&arg.node, None).map_err(|e| e.at(arg.span)))
+            .map(|arg| self.actual(&arg.node, None).at(arg.span))
             .collect()
     }
 
@@ -1287,16 +1284,14 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         // A parenthesized name can alias a formal too. All other references in
         // expressions are operands, even when short-circuiting skips them (§8.3.2).
         if let ast::Expression::Primary(ast::Primary::Identifier(name)) = &exp.node {
-            return self.identifier(name).map_err(|e| e.at(exp.span));
+            return self.identifier(name).at(exp.span);
         }
         if let ast::Expression::Primary(
             primary @ (ast::Primary::Instance(..)
             | ast::Primary::TypeOperation { .. }
             | ast::Primary::Force(_)),
         ) = &exp.node
-            && let Outcome::Value(v) = self
-                .primary(primary, Mode::Evaluate)
-                .map_err(|e| e.at(exp.span))?
+            && let Outcome::Value(v) = self.primary(primary, Mode::Evaluate).at(exp.span)?
         {
             return Ok(v);
         }
@@ -1311,9 +1306,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         exp: &ast::SpannedExpression,
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
-        let outcome = self
-            .expression_node(&exp.node, mode)
-            .map_err(|error| error.at(exp.span))?;
+        let outcome = self.expression_node(&exp.node, mode).at(exp.span)?;
         if let Outcome::Value(ConstValue::Routine { routine, .. }) = &outcome {
             let formal = match routine {
                 RoutineName::Instance(i) => i.formal(),
@@ -1370,8 +1363,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
         let left_outcome = self.expression(left, mode)?;
-        analyzer::check_expression_type(&left_outcome.typ(), &TypeSpec::Bool)
-            .map_err(|error| error.at(left.span))?;
+        analyzer::check_expression_type(&left_outcome.typ(), &TypeSpec::Bool).at(left.span)?;
         let decided = match &left_outcome {
             Outcome::Value(ConstValue::Bool(b)) => *b == (op == ast::BinaryOp::Cor),
             _ => false,
@@ -1382,8 +1374,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         }
         let right_mode = if decided { Mode::Check } else { mode };
         let right_outcome = self.expression(right, right_mode)?;
-        analyzer::check_expression_type(&right_outcome.typ(), &TypeSpec::Bool)
-            .map_err(|error| error.at(right.span))?;
+        analyzer::check_expression_type(&right_outcome.typ(), &TypeSpec::Bool).at(right.span)?;
         match (mode, decided) {
             (Mode::Check, _) => Ok(Outcome::Checked(TypeSpec::Bool)),
             (Mode::Evaluate | Mode::ResolveTarget, true) => Ok(left_outcome),
@@ -1655,7 +1646,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             let outcome = self
                 .expression(val, mode)?
                 .include(&elem_type)
-                .map_err(|error| error.at(val.span))?;
+                .at(val.span)?;
             if let Outcome::Value(value) = outcome {
                 // Checked per element, so repeating a large equate can't pile up copies first.
                 total += expansion_size(&value, 1)? + 1;
@@ -1698,7 +1689,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 let field = outcome
                     .clone()
                     .include(&spec_fields.as_slice()[index].typ)
-                    .map_err(|error| error.at(group.value.span))?;
+                    .at(group.value.span)?;
                 if let Outcome::Value(value) = field {
                     // Checked per field, so repeating a large equate can't pile up copies first.
                     total += expansion_size(&value, 1)? + 1;
@@ -1840,7 +1831,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         for (arg, want) in args.iter().zip(&signature.args) {
             self.expression(arg, Mode::Check)?
                 .include(want)
-                .map_err(|error| error.at(arg.span))?;
+                .at(arg.span)?;
         }
         Ok(Outcome::Checked(result))
     }
@@ -1888,7 +1879,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             );
         let mut values = Vec::with_capacity(arg_count);
         for ((outcome, span), want) in outcomes.zip(op.args()) {
-            let outcome = outcome?.include(want).map_err(|error| error.at(span))?;
+            let outcome = outcome?.include(want).at(span)?;
             if let Outcome::Value(value) = outcome {
                 values.push(value);
             }
@@ -1925,8 +1916,7 @@ fn eval_unary_operator(
     analyzer::check_argument_count(&resolved, 1, resolved.args().len())?;
     check_constant_signature(&resolved)?;
     let result_type = analyzer::single_result(&resolved, resolved.returns())?;
-    analyzer::check_expression_type(&operand.typ(), &resolved.args()[0])
-        .map_err(|error| error.at(span))?;
+    analyzer::check_expression_type(&operand.typ(), &resolved.args()[0]).at(span)?;
     match (mode, operand) {
         (Mode::Evaluate | Mode::ResolveTarget, Outcome::Value(value)) => {
             Ok(Outcome::Value(apply_builtin(&resolved, &[value])?))
@@ -1944,8 +1934,7 @@ fn check_constant_binary_left(
     analyzer::check_argument_count(&resolved, 2, resolved.args().len())?;
     check_constant_signature(&resolved)?;
     analyzer::single_result(&resolved, resolved.returns())?;
-    analyzer::check_expression_type(left_typ, &resolved.args()[0])
-        .map_err(|error| error.at(span))?;
+    analyzer::check_expression_type(left_typ, &resolved.args()[0]).at(span)?;
     Ok(resolved.args()[1].clone())
 }
 
@@ -1957,8 +1946,7 @@ fn eval_binary_operator(
     right_span: Option<SourceSpan>,
     mode: Mode,
 ) -> Result<Outcome, SemanticError> {
-    analyzer::check_expression_type(&right.typ(), right_want)
-        .map_err(|error| error.at(right_span))?;
+    analyzer::check_expression_type(&right.typ(), right_want).at(right_span)?;
     let resolved = analyzer::resolve_operation(&left.typ(), target.name, &[])?;
     let result_type = analyzer::single_result(&resolved, resolved.returns())?;
     let result = match (mode, left, right) {

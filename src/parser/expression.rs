@@ -9,6 +9,7 @@ use super::{
     },
     unexpected_syntax,
 };
+use crate::error::ResultExt;
 use crate::lex::{Token, TokenStream, token::Precedence};
 
 /// Parse an expression from the token stream using precedence climbing.
@@ -22,7 +23,7 @@ fn parse_expression_with_precedence(
     min_precedence: Precedence,
 ) -> Result<ast::SpannedExpression, ParseError> {
     let span = ts.current_span();
-    parse_expression_inner(ts, min_precedence).map_err(|error| error.at(span))
+    parse_expression_inner(ts, min_precedence).at(span)
 }
 
 /// Parse an expression using precedence climbing, without initial span tracking.
