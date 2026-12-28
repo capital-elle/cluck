@@ -9,34 +9,18 @@ use super::any::{convert, finish_conversion, includes, unconverted};
 use super::builtin::emit_builtin;
 use super::error::CodeGenError;
 use super::outcome::{self, load_slot, store_slot};
-use super::typespec::LLVMTypes;
+use super::typespec::MachineType;
 use super::{CodeGen, CodeGenContext};
 use crate::semantic::builtins::{
     ComponentOp, ONEOF_NEW, RECORD_CONSTRUCTOR_NEW, ResolvedOp, STRUCT_CONSTRUCTOR_NEW, VARIANT_NEW,
 };
 use crate::semantic::sem_tree::{Field, FieldInit, Fields, TypeSpec};
 
-/// Returns `true` when every field of a record or struct is scalar and cannot hold a GC pointer.
+/// Returns `true` when no field of a record or struct can hold a GC pointer.
 pub(super) fn is_pointer_free(fields: &Fields) -> bool {
-    fields.iter().all(|field| match field.typ {
-        TypeSpec::Null | TypeSpec::Bool | TypeSpec::Int | TypeSpec::Real | TypeSpec::Char => true,
-        TypeSpec::String
-        | TypeSpec::Any
-        | TypeSpec::Array(_)
-        | TypeSpec::Sequence(_)
-        | TypeSpec::Record(_)
-        | TypeSpec::Oneof(_)
-        | TypeSpec::Variant(_)
-        | TypeSpec::Struct(_)
-        | TypeSpec::Procedure(_)
-        | TypeSpec::Iterator(_)
-        | TypeSpec::Date
-        | TypeSpec::FileName
-        | TypeSpec::Istream
-        | TypeSpec::Stream => false,
-        // A cluster value's word can hold a pointer to its rep object.
-        TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => false,
-    })
+    fields
+        .iter()
+        .all(|field| !MachineType::of(&field.typ).can_hold_pointer())
 }
 
 /// Address of canonical field `index` inside a record or struct object.
@@ -320,9 +304,10 @@ mod tests {
 
     use super::*;
     use crate::codegen::outcome::{FAILURE, NORMAL};
+    use crate::semantic::instance::ClusterType;
     use crate::semantic::sem_tree::{
-        Expression, Field, Module, Primary, Procedure, RoutineBody, Statement, TopLevelItem,
-        TypedExpression,
+        Expression, Field, FormalId, Module, Primary, Procedure, RoutineBody, RoutineType,
+        Statement, TopLevelItem, TypedExpression,
     };
     use crate::testing::utils::{analyze_str, jit_engine, snapshot_codegen_context, string_bytes};
 
@@ -438,18 +423,35 @@ mod tests {
         ]);
         assert!(is_pointer_free(&all_scalars));
 
-        let inner_scalar_record = TypeSpec::Record(fields(&[("x", TypeSpec::Int)]));
-        let inner_scalar_struct = TypeSpec::Struct(fields(&[("x", TypeSpec::Int)]));
+        let scalar_fields = || fields(&[("x", TypeSpec::Int)]);
+        let routine = || {
+            Arc::new(RoutineType {
+                args: vec![],
+                results: vec![],
+                signals: vec![],
+            })
+        };
 
         for pointer_type in [
             TypeSpec::String,
+            TypeSpec::Any,
             TypeSpec::Array(Arc::new(TypeSpec::Int)),
-            inner_scalar_record,
-            inner_scalar_struct,
+            TypeSpec::Sequence(Arc::new(TypeSpec::Int)),
+            TypeSpec::Record(scalar_fields()),
+            TypeSpec::Struct(scalar_fields()),
+            TypeSpec::Oneof(scalar_fields()),
+            TypeSpec::Variant(scalar_fields()),
+            TypeSpec::Procedure(routine()),
+            TypeSpec::Iterator(routine()),
             TypeSpec::Date,
             TypeSpec::FileName,
             TypeSpec::Istream,
             TypeSpec::Stream,
+            TypeSpec::Cluster(Arc::new(ClusterType::from("point".to_owned()))),
+            TypeSpec::Parameter(Arc::new(FormalId {
+                owner: "set".to_owned(),
+                name: "t".to_owned(),
+            })),
         ] {
             let mixed = fields(&[("n", TypeSpec::Int), ("p", pointer_type.clone())]);
             assert!(

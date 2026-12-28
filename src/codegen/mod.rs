@@ -19,8 +19,6 @@ use crate::semantic::analyzer::{Outputs, Signature};
 use crate::semantic::builtins::ResolvedOp;
 use crate::semantic::sem_tree;
 
-use self::typespec::LLVMTypes;
-
 mod any;
 mod bool_ops;
 mod builtin;

@@ -15,7 +15,6 @@ use inkwell::values::{
 use super::error::CodeGenError;
 use super::expression::{UNDESUGARED_OPERATOR_ERROR, codegen_string_literal};
 use super::for_loop::Destination;
-use super::typespec::LLVMTypes;
 use super::{CodeGenContext, HandlerBinding, HandlerTarget};
 use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, InlineOp, ResolvedOp, UnionOp};

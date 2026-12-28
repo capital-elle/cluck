@@ -13,7 +13,6 @@ use super::error::CodeGenError;
 use super::outcome::{NORMAL, store_slot};
 use super::outcome::{call_routine, caller_buffer, load_slot, return_status, routine_type};
 use super::record::{allocate, load_field, store_field};
-use super::typespec::LLVMTypes;
 use super::{CodeGenContext, to_call_arg};
 use crate::semantic::builtins::{HelperOp, Implementation, ResolvedOp, lookup};
 use crate::semantic::sem_tree::{Fields, TypeSpec};

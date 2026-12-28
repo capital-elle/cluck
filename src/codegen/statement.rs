@@ -8,7 +8,6 @@ use super::outcome::{
     FAILURE, FIRST_SIGNAL, NORMAL, caller_buffer, return_status, store_slot, yield_target,
 };
 use super::tagged_union::{load_tag, load_value};
-use super::typespec::LLVMTypes;
 use super::{
     Assignment, CodeGen, CodeGenContext, HandlerBinding, HandlerFrame, HandlerTarget, LoopTargets,
     Symbol, WhenTarget, codegen_call,
