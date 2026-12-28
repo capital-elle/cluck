@@ -268,6 +268,13 @@ impl<'lib> Analyzer<'lib> {
         self.raise("failure", &[TypeSpec::String]);
     }
 
+    fn raise_routine_signals(&mut self, signals: &[ExceptionSpec]) {
+        self.raise_failure();
+        for signal in signals {
+            self.raise(&signal.name, &signal.types);
+        }
+    }
+
     fn raise_op(&mut self, op: &ResolvedOp) {
         self.raise_failure();
         for (name, types) in op.signals() {
@@ -2669,10 +2676,7 @@ impl<'lib> Analyzer<'lib> {
         };
         let args =
             self.process_call_arguments(label.unwrap_or("expression"), args, &signature.args)?;
-        self.raise_failure();
-        for signal in &signature.signals {
-            self.raise(&signal.name, &signal.types);
-        }
+        self.raise_routine_signals(&signature.signals);
         Ok(Call::Indirect {
             signature: signature.clone(),
             target: Box::new(target),
@@ -2776,10 +2780,7 @@ impl<'lib> Analyzer<'lib> {
         let callee = Callee::top_level(name, target);
         let name = callee.key();
         self.record_routine(callee);
-        self.raise_failure();
-        for signal in signals {
-            self.raise(&signal.name, &signal.types);
-        }
+        self.raise_routine_signals(signals);
         Ok(Call::Routine {
             name,
             args,
@@ -2826,10 +2827,7 @@ impl<'lib> Analyzer<'lib> {
 
     fn record_cluster_call(&mut self, cluster: &str, name: &str, routine: &ClusterRoutine) {
         self.record_routine(Callee::operation(cluster, name));
-        self.raise_failure();
-        for signal in &routine.signature.signals {
-            self.raise(&signal.name, &signal.types);
-        }
+        self.raise_routine_signals(&routine.signature.signals);
     }
 
     /// Record a call of `op` the way `process_call` records an explicit `T$name(...)`.
@@ -2837,10 +2835,7 @@ impl<'lib> Analyzer<'lib> {
         match op {
             TypeOperation::Builtin(op) => self.raise_op(op),
             TypeOperation::Indirect(_, _, signature) => {
-                self.raise_failure();
-                for signal in &signature.signals {
-                    self.raise(&signal.name, &signal.types);
-                }
+                self.raise_routine_signals(&signature.signals)
             }
             TypeOperation::Cluster {
                 cluster,
