@@ -9,34 +9,18 @@ use super::any::{convert, finish_conversion, includes, unconverted};
 use super::builtin::emit_builtin;
 use super::error::CodeGenError;
 use super::outcome::{self, load_slot, store_slot};
-use super::typespec::LLVMTypes;
+use super::typespec::{LLVMTypes, MachineType};
 use super::{CodeGen, CodeGenContext};
 use crate::semantic::builtins::{
     ComponentOp, ONEOF_NEW, RECORD_CONSTRUCTOR_NEW, ResolvedOp, STRUCT_CONSTRUCTOR_NEW, VARIANT_NEW,
 };
 use crate::semantic::sem_tree::{Field, FieldInit, Fields, TypeSpec};
 
-/// Returns `true` when every field of a record or struct is scalar and cannot hold a GC pointer.
+/// Returns `true` when no field of a record or struct can hold a GC pointer.
 pub(super) fn is_pointer_free(fields: &Fields) -> bool {
-    fields.iter().all(|field| match field.typ {
-        TypeSpec::Null | TypeSpec::Bool | TypeSpec::Int | TypeSpec::Real | TypeSpec::Char => true,
-        TypeSpec::String
-        | TypeSpec::Any
-        | TypeSpec::Array(_)
-        | TypeSpec::Sequence(_)
-        | TypeSpec::Record(_)
-        | TypeSpec::Oneof(_)
-        | TypeSpec::Variant(_)
-        | TypeSpec::Struct(_)
-        | TypeSpec::Procedure(_)
-        | TypeSpec::Iterator(_)
-        | TypeSpec::Date
-        | TypeSpec::FileName
-        | TypeSpec::Istream
-        | TypeSpec::Stream => false,
-        // A cluster value's word can hold a pointer to its rep object.
-        TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => false,
-    })
+    fields
+        .iter()
+        .all(|field| !MachineType::of(&field.typ).can_hold_pointer())
 }
 
 /// Address of canonical field `index` inside a record or struct object.

@@ -15,7 +15,7 @@ use super::outcome::{call_routine, load_slot, routine_type};
 use super::real_ops::emit_real_op;
 use super::record::emit_component_op;
 use super::record_ops::{emit_helper_call, emit_identity};
-use super::typespec::LLVMTypes;
+use super::typespec::{LLVMTypes, MachineType};
 use super::{CodeGen, CodeGenContext, to_call_arg};
 use crate::parser::ast;
 use crate::semantic::builtins::{
@@ -399,28 +399,10 @@ fn element_type(op: &ResolvedOp) -> Result<&TypeSpec, CodeGenError> {
 
 /// The number of low-order bytes of a word that hold a value of the given type.
 fn element_size(elem_type: &TypeSpec) -> u64 {
-    match elem_type {
-        TypeSpec::Null | TypeSpec::Bool | TypeSpec::Char => 1,
-        TypeSpec::Int
-        | TypeSpec::Real
-        | TypeSpec::String
-        | TypeSpec::Any
-        | TypeSpec::Array(_)
-        | TypeSpec::Sequence(_)
-        | TypeSpec::Record(_)
-        | TypeSpec::Oneof(_)
-        | TypeSpec::Variant(_)
-        | TypeSpec::Struct(_)
-        | TypeSpec::Procedure(_)
-        | TypeSpec::Iterator(_)
-        | TypeSpec::Date
-        | TypeSpec::FileName
-        | TypeSpec::Istream
-        | TypeSpec::Stream
-        | TypeSpec::Cluster(_) => 8,
-        TypeSpec::Parameter(_) => {
-            unreachable!("a formal has dynamic width")
-        }
+    match MachineType::of(elem_type) {
+        MachineType::Bit | MachineType::Byte => 1,
+        MachineType::Int | MachineType::Real | MachineType::Pointer | MachineType::Word => 8,
+        MachineType::Formal => unreachable!("a formal has dynamic width"),
     }
 }
 
@@ -432,35 +414,21 @@ pub(super) fn encode_word<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let word_type = context.context.i64_type();
-    let word = match typ {
+    let word = match MachineType::of(typ) {
         // The zero-extension is a no-op for i64 values.
-        TypeSpec::Parameter(_)
-        | TypeSpec::Int
-        | TypeSpec::Bool
-        | TypeSpec::Null
-        | TypeSpec::Char
-        | TypeSpec::Cluster(_) => context
+        MachineType::Bit
+        | MachineType::Byte
+        | MachineType::Int
+        | MachineType::Word
+        | MachineType::Formal => context
             .builder
             .build_int_z_extend_or_bit_cast(val.into_int_value(), word_type, "word")?
             .as_any_value_enum(),
-        TypeSpec::Real => context
+        MachineType::Real => context
             .builder
             .build_bit_cast(val.into_float_value(), word_type, "word")?
             .as_any_value_enum(),
-        TypeSpec::String
-        | TypeSpec::Any
-        | TypeSpec::Array(_)
-        | TypeSpec::Sequence(_)
-        | TypeSpec::Record(_)
-        | TypeSpec::Oneof(_)
-        | TypeSpec::Variant(_)
-        | TypeSpec::Struct(_)
-        | TypeSpec::Procedure(_)
-        | TypeSpec::Iterator(_)
-        | TypeSpec::Date
-        | TypeSpec::FileName
-        | TypeSpec::Istream
-        | TypeSpec::Stream => context
+        MachineType::Pointer => context
             .builder
             .build_ptr_to_int(val.into_pointer_value(), word_type, "word")?
             .as_any_value_enum(),
@@ -474,35 +442,22 @@ pub(super) fn decode_word<'ctx>(
     typ: &TypeSpec,
     context: &CodeGenContext<'ctx>,
 ) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
-    let llvm_type = || typ.to_basic_type(context);
-    let value = match typ {
+    let machine_type = MachineType::of(typ);
+    let llvm_type = machine_type.basic_type(context);
+    let value = match machine_type {
         // The truncation is a no-op for i64 values.
-        TypeSpec::Parameter(_)
-        | TypeSpec::Int
-        | TypeSpec::Bool
-        | TypeSpec::Null
-        | TypeSpec::Char
-        | TypeSpec::Cluster(_) => context
+        MachineType::Bit
+        | MachineType::Byte
+        | MachineType::Int
+        | MachineType::Word
+        | MachineType::Formal => context
             .builder
-            .build_int_truncate_or_bit_cast(word, llvm_type().into_int_type(), "value")?
+            .build_int_truncate_or_bit_cast(word, llvm_type.into_int_type(), "value")?
             .into(),
-        TypeSpec::Real => context.builder.build_bit_cast(word, llvm_type(), "value")?,
-        TypeSpec::String
-        | TypeSpec::Any
-        | TypeSpec::Array(_)
-        | TypeSpec::Sequence(_)
-        | TypeSpec::Record(_)
-        | TypeSpec::Oneof(_)
-        | TypeSpec::Variant(_)
-        | TypeSpec::Struct(_)
-        | TypeSpec::Procedure(_)
-        | TypeSpec::Iterator(_)
-        | TypeSpec::Date
-        | TypeSpec::FileName
-        | TypeSpec::Istream
-        | TypeSpec::Stream => context
+        MachineType::Real => context.builder.build_bit_cast(word, llvm_type, "value")?,
+        MachineType::Pointer => context
             .builder
-            .build_int_to_ptr(word, llvm_type().into_pointer_type(), "value")?
+            .build_int_to_ptr(word, llvm_type.into_pointer_type(), "value")?
             .into(),
     };
     Ok(value)
