@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 use std::fmt;
+use std::mem;
 use std::sync::Arc;
 
 use super::analyzer::Outputs;
@@ -309,52 +310,7 @@ pub enum TypeSpec {
 
 impl PartialEq for TypeSpec {
     fn eq(&self, other: &Self) -> bool {
-        if std::ptr::eq(self, other) {
-            return true;
-        }
-        match self {
-            TypeSpec::Procedure(_) | TypeSpec::Iterator(_) | TypeSpec::Cluster(_) => {
-                types_eq_worklist(vec![(self, other)])
-            }
-            TypeSpec::Null => matches!(other, TypeSpec::Null),
-            TypeSpec::Bool => matches!(other, TypeSpec::Bool),
-            TypeSpec::Int => matches!(other, TypeSpec::Int),
-            TypeSpec::Real => matches!(other, TypeSpec::Real),
-            TypeSpec::Char => matches!(other, TypeSpec::Char),
-            TypeSpec::String => matches!(other, TypeSpec::String),
-            TypeSpec::Any => matches!(other, TypeSpec::Any),
-            TypeSpec::Date => matches!(other, TypeSpec::Date),
-            TypeSpec::FileName => matches!(other, TypeSpec::FileName),
-            TypeSpec::Istream => matches!(other, TypeSpec::Istream),
-            TypeSpec::Stream => matches!(other, TypeSpec::Stream),
-            TypeSpec::Parameter(a) => matches!(other, TypeSpec::Parameter(b) if a == b),
-            TypeSpec::Array(a) => matches!(
-                other,
-                TypeSpec::Array(b)
-                    if Arc::ptr_eq(a, b) || types_eq_worklist(vec![(a.as_ref(), b.as_ref())])
-            ),
-            TypeSpec::Sequence(a) => matches!(
-                other,
-                TypeSpec::Sequence(b)
-                    if Arc::ptr_eq(a, b) || types_eq_worklist(vec![(a.as_ref(), b.as_ref())])
-            ),
-            TypeSpec::Record(a) => matches!(
-                other,
-                TypeSpec::Record(b) if Arc::ptr_eq(a, b) || a.as_ref() == b.as_ref()
-            ),
-            TypeSpec::Oneof(a) => matches!(
-                other,
-                TypeSpec::Oneof(b) if Arc::ptr_eq(a, b) || a.as_ref() == b.as_ref()
-            ),
-            TypeSpec::Variant(a) => matches!(
-                other,
-                TypeSpec::Variant(b) if Arc::ptr_eq(a, b) || a.as_ref() == b.as_ref()
-            ),
-            TypeSpec::Struct(a) => matches!(
-                other,
-                TypeSpec::Struct(b) if Arc::ptr_eq(a, b) || a.as_ref() == b.as_ref()
-            ),
-        }
+        types_eq_worklist([(self, other)])
     }
 }
 
@@ -394,23 +350,36 @@ fn push_arc_fields<'a>(
 
 // Share subtrees across grouped fields and type equates via Arc, so structural equality
 // memoizes visited Arc pairs to stay linear in DAG node count rather than tree-unrolling them.
-fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> bool {
+fn types_eq_worklist<'a>(roots: impl IntoIterator<Item = (&'a TypeSpec, &'a TypeSpec)>) -> bool {
+    let mut roots = roots.into_iter();
+    let mut worklist = Vec::new();
     let mut seen_clusters = HashSet::new();
     let mut seen_procs = HashSet::new();
     let mut seen_elems = HashSet::new();
     let mut seen_fields = HashSet::new();
-    while let Some((lhs, rhs)) = worklist.pop() {
+    while let Some((lhs, rhs)) = worklist.pop().or_else(|| roots.next()) {
         if std::ptr::eq(lhs, rhs) {
             continue;
         }
-        let equal_node = match lhs {
+        if mem::discriminant(lhs) != mem::discriminant(rhs) {
+            return false;
+        }
+        match lhs {
+            TypeSpec::Null
+            | TypeSpec::Bool
+            | TypeSpec::Int
+            | TypeSpec::Real
+            | TypeSpec::Char
+            | TypeSpec::String
+            | TypeSpec::Any
+            | TypeSpec::Date
+            | TypeSpec::FileName
+            | TypeSpec::Istream
+            | TypeSpec::Stream => {}
             TypeSpec::Procedure(a) | TypeSpec::Iterator(a) => {
-                let b = match (lhs, rhs) {
-                    (TypeSpec::Procedure(_), TypeSpec::Procedure(b))
-                    | (TypeSpec::Iterator(_), TypeSpec::Iterator(b)) => b,
-                    _ => return false,
+                let (TypeSpec::Procedure(b) | TypeSpec::Iterator(b)) = rhs else {
+                    unreachable!()
                 };
-
                 if Arc::ptr_eq(a, b) || !seen_procs.insert(unordered_addrs(a, b)) {
                     continue;
                 }
@@ -428,22 +397,10 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
                     }
                     worklist.extend(x.types.iter().zip(&y.types));
                 }
-                true
             }
-            TypeSpec::Null => matches!(rhs, TypeSpec::Null),
-            TypeSpec::Bool => matches!(rhs, TypeSpec::Bool),
-            TypeSpec::Int => matches!(rhs, TypeSpec::Int),
-            TypeSpec::Real => matches!(rhs, TypeSpec::Real),
-            TypeSpec::Char => matches!(rhs, TypeSpec::Char),
-            TypeSpec::String => matches!(rhs, TypeSpec::String),
-            TypeSpec::Any => matches!(rhs, TypeSpec::Any),
-            TypeSpec::Date => matches!(rhs, TypeSpec::Date),
-            TypeSpec::FileName => matches!(rhs, TypeSpec::FileName),
-            TypeSpec::Istream => matches!(rhs, TypeSpec::Istream),
-            TypeSpec::Stream => matches!(rhs, TypeSpec::Stream),
             TypeSpec::Cluster(a) => {
                 let TypeSpec::Cluster(b) = rhs else {
-                    return false;
+                    unreachable!()
                 };
                 if Arc::ptr_eq(a, b) || !seen_clusters.insert(unordered_addrs(a, b)) {
                     continue;
@@ -458,38 +415,29 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
                         _ => {}
                     }
                 }
-                true
             }
-            TypeSpec::Parameter(a) => matches!(rhs, TypeSpec::Parameter(b) if a == b),
-            TypeSpec::Array(a) | TypeSpec::Sequence(a) => match (lhs, rhs) {
-                (TypeSpec::Array(_), TypeSpec::Array(b))
-                | (TypeSpec::Sequence(_), TypeSpec::Sequence(b)) => {
-                    if !Arc::ptr_eq(a, b) && seen_elems.insert(unordered_addrs(a, b)) {
-                        worklist.push((a.as_ref(), b.as_ref()));
-                    }
-                    true
+            TypeSpec::Parameter(a) => {
+                if !matches!(rhs, TypeSpec::Parameter(b) if a == b) {
+                    return false;
                 }
-                _ => false,
-            },
-            TypeSpec::Record(a) => match rhs {
-                TypeSpec::Record(b) => push_arc_fields(a, b, &mut seen_fields, &mut worklist),
-                _ => false,
-            },
-            TypeSpec::Oneof(a) => match rhs {
-                TypeSpec::Oneof(b) => push_arc_fields(a, b, &mut seen_fields, &mut worklist),
-                _ => false,
-            },
-            TypeSpec::Variant(a) => match rhs {
-                TypeSpec::Variant(b) => push_arc_fields(a, b, &mut seen_fields, &mut worklist),
-                _ => false,
-            },
-            TypeSpec::Struct(a) => match rhs {
-                TypeSpec::Struct(b) => push_arc_fields(a, b, &mut seen_fields, &mut worklist),
-                _ => false,
-            },
-        };
-        if !equal_node {
-            return false;
+            }
+            TypeSpec::Array(a) | TypeSpec::Sequence(a) => {
+                let (TypeSpec::Array(b) | TypeSpec::Sequence(b)) = rhs else {
+                    unreachable!()
+                };
+                if !Arc::ptr_eq(a, b) && seen_elems.insert(unordered_addrs(a, b)) {
+                    worklist.push((a.as_ref(), b.as_ref()));
+                }
+            }
+            TypeSpec::Record(a)
+            | TypeSpec::Oneof(a)
+            | TypeSpec::Variant(a)
+            | TypeSpec::Struct(a) => {
+                let b = rhs.fields().expect("matching field type");
+                if !push_arc_fields(a, b, &mut seen_fields, &mut worklist) {
+                    return false;
+                }
+            }
         }
     }
     true
@@ -1396,6 +1344,74 @@ mod tests {
             panic!("expected two array fields");
         };
         assert!(Arc::ptr_eq(left, right));
+    }
+
+    #[test]
+    fn type_equality_distinguishes_variants_and_cluster_arguments() {
+        use super::{Actual, ClusterType, FormalId, RoutineType};
+        use std::sync::Arc;
+
+        fn samples() -> Vec<TypeSpec> {
+            use TypeSpec::*;
+
+            let signature = Arc::new(RoutineType {
+                args: vec![Int],
+                results: vec![Bool],
+                signals: vec![],
+            });
+            let elem = Arc::new(Int);
+            let fields = Arc::new(
+                Fields::new(vec![Field {
+                    name: "x".into(),
+                    typ: Int,
+                }])
+                .unwrap(),
+            );
+            let cluster = |name: &str, typ, n| {
+                Cluster(Arc::new(ClusterType {
+                    name: name.into(),
+                    actuals: vec![Actual::Type(typ), Actual::Int(n)],
+                }))
+            };
+            vec![
+                Parameter(Arc::new(FormalId {
+                    owner: "p".into(),
+                    name: "t".into(),
+                })),
+                Null,
+                Bool,
+                Int,
+                Real,
+                Char,
+                String,
+                Any,
+                Date,
+                FileName,
+                Stream,
+                Istream,
+                Procedure(signature.clone()),
+                Iterator(signature),
+                Array(elem.clone()),
+                Sequence(elem),
+                Record(fields.clone()),
+                Oneof(fields.clone()),
+                Variant(fields.clone()),
+                Struct(fields),
+                cluster("c", Int, 1),
+                cluster("d", Int, 1),
+                cluster("c", Bool, 1),
+                cluster("c", Int, 2),
+            ]
+        }
+
+        // Build each side independently so pointer identity cannot decide equality.
+        let left = samples();
+        let right = samples();
+        for (i, lhs) in left.iter().enumerate() {
+            for (j, rhs) in right.iter().enumerate() {
+                assert_eq!(lhs == rhs, i == j, "{lhs:?} vs {rhs:?}");
+            }
+        }
     }
 
     #[test]
