@@ -26,11 +26,6 @@ pub enum TokenError {
         want: TokenKind,
         span: Option<SourceSpan>,
     },
-    UnexpectedType {
-        got: Token,
-        want: TokenKind,
-        span: Option<SourceSpan>,
-    },
 }
 
 impl TokenStream {
@@ -104,19 +99,6 @@ impl TokenStream {
         &self.tokens[self.pos..end]
     }
 
-    /// Get the next n tokens, consuming them.
-    pub fn get_next(&mut self, n: usize) -> Vec<Token> {
-        let mut vec = vec![];
-
-        for _ in 0..n {
-            match self.advance() {
-                Some(t) => vec.push(t.clone()),
-                None => break,
-            }
-        }
-        vec
-    }
-
     /// Returns `true` if there are no more tokens to consume.
     pub fn is_empty(&self) -> bool {
         self.pos >= self.tokens.len()
@@ -168,33 +150,13 @@ impl TokenStream {
         if got.kind() == want {
             Ok(got)
         } else {
-            Err(TokenError::UnexpectedType { got, want, span })
+            Err(TokenError::UnexpectedToken { got, want, span })
         }
     }
 
     /// Returns `true` if the next token matches the expected token, without consuming it.
     pub fn is_next(&self, want: &Token) -> bool {
         self.peek() == Some(want)
-    }
-
-    /// Check if the next n tokens match the expected sequence, without consuming them.
-    pub fn check_tokens(&self, want: &[Token]) -> Result<(), TokenError> {
-        let got = self.peek_n(want.len());
-        if got.len() != want.len() {
-            return Err(TokenError::UnexpectedEOF {
-                span: self.current_span(),
-            });
-        }
-        for (index, (want_tok, got_tok)) in want.iter().zip(got).enumerate() {
-            if got_tok != want_tok {
-                return Err(TokenError::UnexpectedToken {
-                    got: got_tok.clone(),
-                    want: want_tok.kind(),
-                    span: self.spans.get(self.pos + index).copied().flatten(),
-                });
-            }
-        }
-        Ok(())
     }
 
     /// Check if the next n token kinds match the expected sequence, without consuming them.
@@ -207,7 +169,7 @@ impl TokenStream {
         }
         for (index, (want_kind, got_tok)) in want.iter().zip(got).enumerate() {
             if got_tok.kind() != *want_kind {
-                return Err(TokenError::UnexpectedType {
+                return Err(TokenError::UnexpectedToken {
                     got: got_tok.clone(),
                     want: *want_kind,
                     span: self.spans.get(self.pos + index).copied().flatten(),
@@ -310,54 +272,6 @@ mod tests {
         assert!(stream.is_empty());
         assert_eq!(stream.peek_n(2).len(), 0);
         assert_debug_snapshot!(stream.peek_n(2),@"[]");
-    }
-
-    #[test]
-    fn test_get_next() {
-        let tokens = vec![
-            Token::Identifier("foo".to_owned()),
-            Token::Identifier("bar".to_owned()),
-        ];
-
-        let mut stream = TokenStream::new(tokens);
-
-        let next = stream.get_next(2);
-        assert_eq!(next.len(), 2);
-        assert_debug_snapshot!(next, @r#"
-        [
-            Identifier(
-                "foo",
-            ),
-            Identifier(
-                "bar",
-            ),
-        ]
-        "#);
-        assert!(stream.is_empty());
-    }
-
-    #[test]
-    fn test_expect_tokens() {
-        let tokens = vec![
-            Token::Identifier("foo".to_owned()),
-            Token::Identifier("bar".to_owned()),
-        ];
-
-        let stream = TokenStream::new(tokens);
-
-        let want = vec![
-            Token::Identifier("foo".to_owned()),
-            Token::Identifier("bar".to_owned()),
-        ];
-
-        assert!(stream.check_tokens(&want).is_ok());
-
-        let want = vec![
-            Token::Identifier("foo".to_owned()),
-            Token::Identifier("baz".to_owned()),
-        ];
-
-        assert!(stream.check_tokens(&want).is_err());
     }
 
     #[test]

@@ -10,13 +10,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::decimal::{CluReal, split_sign};
+use crate::error::ResultExt;
 use crate::lex::{CluChar, CluString, SourceSpan};
 use crate::parser::ast;
 
 use super::analyzer::{self, Analyzer, Binding};
 use super::builtins::{
     self, BoolOp, BuiltinType, CharOp, ComponentOp, HelperOp, Implementation, InlineOp, IntOp,
-    NullOp, RealOp, ResolvedOp, UnionOp,
+    NullOp, Operation, RealOp, ResolvedOp, UnionOp,
 };
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
@@ -884,8 +885,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 }
                 EquateValue::Deferred(key)
             } else {
-                self.equate(&equate.node.value)
-                    .map_err(|e| e.at(equate.span))?
+                self.equate(&equate.node.value).at(equate.span)?
             };
             let checks = &mut self.pending_checks.get_mut()[first_check..];
             let routine_checks = &mut self.routine_checks.get_mut()[first_routine_check..];
@@ -967,7 +967,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             let operations = self
                 .analyzer
                 .check_requirements(Some(&local), &check.node.name, &bindings)
-                .map_err(|e| e.at(check.span))?;
+                .at(check.span)?;
             self.analyzer.record_operations(&operations);
         }
         Ok(Arc::new(TypeSet {
@@ -1001,7 +1001,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                     Err(_) => self
                         .identifier(&name.node)
                         .map(EquateValue::Constant)
-                        .map_err(|e| e.at(name.span)),
+                        .at(name.span),
                 }
             }
         }
@@ -1043,7 +1043,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             None => {
                 self.analyzer
                     .check_requirements(None, name, &bindings)
-                    .map_err(|e| e.at(span))?;
+                    .at(span)?;
             }
         }
         Ok(TypeSpec::Cluster(cluster))
@@ -1090,10 +1090,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         }
         args.iter()
             .enumerate()
-            .map(|(i, arg)| {
-                self.actual(&arg.node, parameters.get(i))
-                    .map_err(|e| e.at(arg.span))
-            })
+            .map(|(i, arg)| self.actual(&arg.node, parameters.get(i)).at(arg.span))
             .collect()
     }
 
@@ -1197,7 +1194,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         args: &[Argument],
     ) -> Result<Vec<Actual>, SemanticError> {
         args.iter()
-            .map(|arg| self.actual(&arg.node, None).map_err(|e| e.at(arg.span)))
+            .map(|arg| self.actual(&arg.node, None).at(arg.span))
             .collect()
     }
 
@@ -1287,16 +1284,14 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         // A parenthesized name can alias a formal too. All other references in
         // expressions are operands, even when short-circuiting skips them (§8.3.2).
         if let ast::Expression::Primary(ast::Primary::Identifier(name)) = &exp.node {
-            return self.identifier(name).map_err(|e| e.at(exp.span));
+            return self.identifier(name).at(exp.span);
         }
         if let ast::Expression::Primary(
             primary @ (ast::Primary::Instance(..)
             | ast::Primary::TypeOperation { .. }
             | ast::Primary::Force(_)),
         ) = &exp.node
-            && let Outcome::Value(v) = self
-                .primary(primary, Mode::Evaluate)
-                .map_err(|e| e.at(exp.span))?
+            && let Outcome::Value(v) = self.primary(primary, Mode::Evaluate).at(exp.span)?
         {
             return Ok(v);
         }
@@ -1311,9 +1306,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         exp: &ast::SpannedExpression,
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
-        let outcome = self
-            .expression_node(&exp.node, mode)
-            .map_err(|error| error.at(exp.span))?;
+        let outcome = self.expression_node(&exp.node, mode).at(exp.span)?;
         if let Outcome::Value(ConstValue::Routine { routine, .. }) = &outcome {
             let formal = match routine {
                 RoutineName::Instance(i) => i.formal(),
@@ -1370,8 +1363,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
         let left_outcome = self.expression(left, mode)?;
-        analyzer::check_expression_type(&left_outcome.typ(), &TypeSpec::Bool)
-            .map_err(|error| error.at(left.span))?;
+        analyzer::check_expression_type(&left_outcome.typ(), &TypeSpec::Bool).at(left.span)?;
         let decided = match &left_outcome {
             Outcome::Value(ConstValue::Bool(b)) => *b == (op == ast::BinaryOp::Cor),
             _ => false,
@@ -1382,8 +1374,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         }
         let right_mode = if decided { Mode::Check } else { mode };
         let right_outcome = self.expression(right, right_mode)?;
-        analyzer::check_expression_type(&right_outcome.typ(), &TypeSpec::Bool)
-            .map_err(|error| error.at(right.span))?;
+        analyzer::check_expression_type(&right_outcome.typ(), &TypeSpec::Bool).at(right.span)?;
         match (mode, decided) {
             (Mode::Check, _) => Ok(Outcome::Checked(TypeSpec::Bool)),
             (Mode::Evaluate | Mode::ResolveTarget, true) => Ok(left_outcome),
@@ -1655,7 +1646,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             let outcome = self
                 .expression(val, mode)?
                 .include(&elem_type)
-                .map_err(|error| error.at(val.span))?;
+                .at(val.span)?;
             if let Outcome::Value(value) = outcome {
                 // Checked per element, so repeating a large equate can't pile up copies first.
                 total += expansion_size(&value, 1)? + 1;
@@ -1698,7 +1689,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 let field = outcome
                     .clone()
                     .include(&spec_fields.as_slice()[index].typ)
-                    .map_err(|error| error.at(group.value.span))?;
+                    .at(group.value.span)?;
                 if let Outcome::Value(value) = field {
                     // Checked per field, so repeating a large equate can't pile up copies first.
                     total += expansion_size(&value, 1)? + 1;
@@ -1840,7 +1831,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         for (arg, want) in args.iter().zip(&signature.args) {
             self.expression(arg, Mode::Check)?
                 .include(want)
-                .map_err(|error| error.at(arg.span))?;
+                .at(arg.span)?;
         }
         Ok(Outcome::Checked(result))
     }
@@ -1888,7 +1879,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             );
         let mut values = Vec::with_capacity(arg_count);
         for ((outcome, span), want) in outcomes.zip(op.args()) {
-            let outcome = outcome?.include(want).map_err(|error| error.at(span))?;
+            let outcome = outcome?.include(want).at(span)?;
             if let Outcome::Value(value) = outcome {
                 values.push(value);
             }
@@ -1925,8 +1916,7 @@ fn eval_unary_operator(
     analyzer::check_argument_count(&resolved, 1, resolved.args().len())?;
     check_constant_signature(&resolved)?;
     let result_type = analyzer::single_result(&resolved, resolved.returns())?;
-    analyzer::check_expression_type(&operand.typ(), &resolved.args()[0])
-        .map_err(|error| error.at(span))?;
+    analyzer::check_expression_type(&operand.typ(), &resolved.args()[0]).at(span)?;
     match (mode, operand) {
         (Mode::Evaluate | Mode::ResolveTarget, Outcome::Value(value)) => {
             Ok(Outcome::Value(apply_builtin(&resolved, &[value])?))
@@ -1944,8 +1934,7 @@ fn check_constant_binary_left(
     analyzer::check_argument_count(&resolved, 2, resolved.args().len())?;
     check_constant_signature(&resolved)?;
     analyzer::single_result(&resolved, resolved.returns())?;
-    analyzer::check_expression_type(left_typ, &resolved.args()[0])
-        .map_err(|error| error.at(span))?;
+    analyzer::check_expression_type(left_typ, &resolved.args()[0]).at(span)?;
     Ok(resolved.args()[1].clone())
 }
 
@@ -1957,8 +1946,7 @@ fn eval_binary_operator(
     right_span: Option<SourceSpan>,
     mode: Mode,
 ) -> Result<Outcome, SemanticError> {
-    analyzer::check_expression_type(&right.typ(), right_want)
-        .map_err(|error| error.at(right_span))?;
+    analyzer::check_expression_type(&right.typ(), right_want).at(right_span)?;
     let resolved = analyzer::resolve_operation(&left.typ(), target.name, &[])?;
     let result_type = analyzer::single_result(&resolved, resolved.returns())?;
     let result = match (mode, left, right) {
@@ -1986,9 +1974,9 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
                     _ => Err(SemanticError::InvalidState),
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            apply_int(int_op, &ints)
+            apply_int(op.op(), int_op, &ints)
         }
-        Implementation::Inline(InlineOp::Real(real_op)) => apply_real(real_op, values),
+        Implementation::Inline(InlineOp::Real(real_op)) => apply_real(op.op(), real_op, values),
         Implementation::Inline(InlineOp::Char(char_op)) => apply_char(char_op, values),
         Implementation::Inline(InlineOp::Union(_)) | Implementation::Helper(_)
             if matches!(op.owner(), TypeSpec::Oneof(_)) =>
@@ -2046,7 +2034,7 @@ fn apply_oneof(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, Sem
             ],
         ) => {
             if constructor.selector() != op.selector() {
-                return Err(signal(&op.to_string(), "wrong_tag"));
+                return Err(signal(op, "wrong_tag"));
             }
             Ok(payload.as_ref().clone())
         }
@@ -2212,7 +2200,7 @@ fn apply_sequence(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, 
         ("copy", [value]) => Ok(value.clone()),
         ("fill" | "fill_copy", [Int(size), elem]) => {
             if *size < 0 {
-                return Err(signal(&op.to_string(), "negative_size"));
+                return Err(signal(op, "negative_size"));
             }
             if *size == 0 {
                 return make(vec![]);
@@ -2488,35 +2476,16 @@ fn string_index(pattern: &[u8], bytes: &[u8]) -> Result<i64, SemanticError> {
     }
 }
 
-fn signal(op: &str, condition: &str) -> SemanticError {
+fn signal(op: impl std::fmt::Display, condition: &str) -> SemanticError {
     SemanticError::ConstantEvaluation(format!("{op} signals {condition}"))
 }
 
-fn int_op_name(op: IntOp) -> &'static str {
-    match op {
-        IntOp::Add => "int$add",
-        IntOp::Sub => "int$sub",
-        IntOp::Mul => "int$mul",
-        IntOp::Minus => "int$minus",
-        IntOp::Div => "int$div",
-        IntOp::Mod => "int$mod",
-        IntOp::Power => "int$power",
-        IntOp::Lt => "int$lt",
-        IntOp::Le => "int$le",
-        IntOp::Ge => "int$ge",
-        IntOp::Gt => "int$gt",
-        IntOp::Equal => "int$equal",
-        IntOp::Copy => "int$copy",
-    }
-}
-
 /// Apply an int operation as code generation does, reporting each signal as an error.
-fn apply_int(op: IntOp, args: &[i64]) -> Result<ConstValue, SemanticError> {
-    let name = int_op_name(op);
-    let overflow = || signal(name, "overflow");
-    let zero_divide = || signal(name, "zero_divide");
+fn apply_int(op: &Operation, kind: IntOp, args: &[i64]) -> Result<ConstValue, SemanticError> {
+    let overflow = || signal(op, "overflow");
+    let zero_divide = || signal(op, "zero_divide");
     let int = |result: Option<i64>| result.map(ConstValue::Int).ok_or_else(overflow);
-    match (op, args) {
+    match (kind, args) {
         (IntOp::Add, &[a, b]) => int(a.checked_add(b)),
         (IntOp::Sub, &[a, b]) => int(a.checked_sub(b)),
         (IntOp::Mul, &[a, b]) => int(a.checked_mul(b)),
@@ -2526,7 +2495,7 @@ fn apply_int(op: IntOp, args: &[i64]) -> Result<ConstValue, SemanticError> {
         // Every int is a multiple of -1, and `rem_euclid` would overflow for `int_min`.
         (IntOp::Mod, &[_, -1]) => Ok(ConstValue::Int(0)),
         (IntOp::Mod, &[a, b]) => Ok(ConstValue::Int(a.rem_euclid(b))),
-        (IntOp::Power, &[_, b]) if b < 0 => Err(signal(name, "negative_exponent")),
+        (IntOp::Power, &[_, b]) if b < 0 => Err(signal(op, "negative_exponent")),
         (IntOp::Power, &[a, b]) => int(int_power(a, b)),
         (IntOp::Lt, &[a, b]) => Ok(ConstValue::Bool(a < b)),
         (IntOp::Le, &[a, b]) => Ok(ConstValue::Bool(a <= b)),
@@ -2626,75 +2595,58 @@ impl Exact {
 /// Check a real operation's result as code generation does. `nonzero` says whether the exact
 /// result is nonzero, so a zero result means it underflowed.
 fn real_result(
-    name: &str,
+    op: &Operation,
     result: f64,
     nonzero: bool,
     exact: Exact,
 ) -> Result<ConstValue, SemanticError> {
     if result.is_nan() {
         Err(SemanticError::ConstantEvaluation(format!(
-            "{name} has no defined result"
+            "{op} has no defined result"
         )))
     } else if result.is_infinite() || (result.abs() == f64::MAX && exact.beyond_max()) {
-        Err(signal(name, "overflow"))
+        Err(signal(op, "overflow"))
     } else if result.is_subnormal()
         || (nonzero && result == 0.0)
         || (result.abs() == f64::MIN_POSITIVE && exact.below_min())
     {
-        Err(signal(name, "underflow"))
+        Err(signal(op, "underflow"))
     } else {
         Ok(ConstValue::Real(result))
     }
 }
 
-fn real_op_name(op: RealOp) -> &'static str {
-    match op {
-        RealOp::Add => "real$add",
-        RealOp::Sub => "real$sub",
-        RealOp::Mul => "real$mul",
-        RealOp::Minus => "real$minus",
-        RealOp::Div => "real$div",
-        RealOp::Power => "real$power",
-        RealOp::I2r => "real$i2r",
-        RealOp::R2i => "real$r2i",
-        RealOp::Trunc => "real$trunc",
-        RealOp::Lt => "real$lt",
-        RealOp::Le => "real$le",
-        RealOp::Ge => "real$ge",
-        RealOp::Gt => "real$gt",
-        RealOp::Equal => "real$equal",
-        RealOp::Copy => "real$copy",
-    }
-}
-
 /// Apply a real operation as code generation does, reporting each signal as an error.
-fn apply_real(op: RealOp, args: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+fn apply_real(
+    op: &Operation,
+    kind: RealOp,
+    args: &[ConstValue],
+) -> Result<ConstValue, SemanticError> {
     use ConstValue::{Bool, Int, Real};
-    let name = real_op_name(op);
-    match (op, args) {
-        (RealOp::Add, &[Real(a), Real(b)]) => real_result(name, a + b, false, Exact::Sum(a, b)),
-        (RealOp::Sub, &[Real(a), Real(b)]) => real_result(name, a - b, false, Exact::Sum(a, -b)),
+    match (kind, args) {
+        (RealOp::Add, &[Real(a), Real(b)]) => real_result(op, a + b, false, Exact::Sum(a, b)),
+        (RealOp::Sub, &[Real(a), Real(b)]) => real_result(op, a - b, false, Exact::Sum(a, -b)),
         (RealOp::Mul, &[Real(a), Real(b)]) => {
-            real_result(name, a * b, a != 0.0 && b != 0.0, Exact::Product(a, b))
+            real_result(op, a * b, a != 0.0 && b != 0.0, Exact::Product(a, b))
         }
         (RealOp::Minus, &[Real(a)]) => Ok(Real(-a)),
-        (RealOp::Div, &[Real(_), Real(0.0)]) => Err(signal(name, "zero_divide")),
+        (RealOp::Div, &[Real(_), Real(0.0)]) => Err(signal(op, "zero_divide")),
         (RealOp::Div, &[Real(a), Real(b)]) => {
-            real_result(name, a / b, a != 0.0, Exact::Quotient(a, b))
+            real_result(op, a / b, a != 0.0, Exact::Quotient(a, b))
         }
         (RealOp::Power, &[Real(a), Real(b)]) if a == 0.0 && b < 0.0 => {
-            Err(signal(name, "zero_divide"))
+            Err(signal(op, "zero_divide"))
         }
         (RealOp::Power, &[Real(a), Real(b)]) if a < 0.0 && b.fract() != 0.0 => {
-            Err(signal(name, "complex_result"))
+            Err(signal(op, "complex_result"))
         }
         (RealOp::Power, &[Real(a), Real(b)]) => {
-            real_result(name, a.powf(b), a != 0.0, Exact::Unknown)
+            real_result(op, a.powf(b), a != 0.0, Exact::Unknown)
         }
         // Every int is within Real_Max, so i2r never signals overflow.
         (RealOp::I2r, &[Int(i)]) => Ok(Real(i as f64)),
-        (RealOp::R2i, &[Real(r)]) => real_to_int(name, round_half_toward_zero(r)),
-        (RealOp::Trunc, &[Real(r)]) => real_to_int(name, r.trunc()),
+        (RealOp::R2i, &[Real(r)]) => real_to_int(op, round_half_toward_zero(r)),
+        (RealOp::Trunc, &[Real(r)]) => real_to_int(op, r.trunc()),
         (RealOp::Lt, &[Real(a), Real(b)]) => Ok(Bool(a < b)),
         (RealOp::Le, &[Real(a), Real(b)]) => Ok(Bool(a <= b)),
         (RealOp::Ge, &[Real(a), Real(b)]) => Ok(Bool(a >= b)),
@@ -2717,13 +2669,13 @@ fn round_half_toward_zero(r: f64) -> f64 {
 }
 
 /// Convert an integral real to an int, or signal `overflow` if it's outside the int range.
-fn real_to_int(name: &str, integral: f64) -> Result<ConstValue, SemanticError> {
+fn real_to_int(op: &Operation, integral: f64) -> Result<ConstValue, SemanticError> {
     // -2^63 is the least int, and 2^63 is one more than the greatest. Both are exact reals.
     let least = i64::MIN as f64;
     if (least..-least).contains(&integral) {
         Ok(ConstValue::Int(integral as i64))
     } else {
-        Err(signal(name, "overflow"))
+        Err(signal(op, "overflow"))
     }
 }
 
@@ -2733,16 +2685,18 @@ mod tests {
     use std::sync::Arc;
 
     use super::{
-        ConstValue, EquateValue, IntOp, apply_int, collect_references, evaluate_equates, int_parse,
-        real_parse,
+        ConstValue, EquateValue, apply_builtin, builtins, collect_references, evaluate_equates,
+        int_parse, real_parse,
     };
     use crate::lex::CluString;
     use crate::parser::ast::{BinaryOp, Constant, Equate, Expression, Primary, Spanned, TypeSpec};
     use crate::semantic::{analyzer::Analyzer, library::Library, sem_tree};
     use crate::testing::utils::{analyze_str, parse_str};
 
-    fn int(op: IntOp, args: &[i64]) -> Option<i64> {
-        match apply_int(op, args) {
+    fn int(name: &str, args: &[i64]) -> Option<i64> {
+        let op = builtins::lookup(&sem_tree::TypeSpec::Int, name).unwrap();
+        let args: Vec<_> = args.iter().copied().map(ConstValue::Int).collect();
+        match apply_builtin(&op, &args) {
             Ok(ConstValue::Int(i)) => Some(i),
             _ => None,
         }
@@ -2750,25 +2704,25 @@ mod tests {
 
     #[test]
     fn int_boundaries_match_code_generation() {
-        assert_eq!(int(IntOp::Div, &[-7, 2]), Some(-4));
-        assert_eq!(int(IntOp::Div, &[-7, -2]), Some(4));
-        assert_eq!(int(IntOp::Div, &[i64::MIN, -1]), None);
-        assert_eq!(int(IntOp::Mod, &[-7, 2]), Some(1));
-        assert_eq!(int(IntOp::Mod, &[-7, -2]), Some(1));
-        assert_eq!(int(IntOp::Mod, &[i64::MIN, -1]), Some(0));
-        assert_eq!(int(IntOp::Div, &[7, -2]), Some(-3));
-        assert_eq!(int(IntOp::Mod, &[7, -2]), Some(1));
-        assert_eq!(int(IntOp::Div, &[-1, i64::MIN]), Some(1));
-        assert_eq!(int(IntOp::Mod, &[-1, i64::MIN]), Some(i64::MAX));
-        assert_eq!(int(IntOp::Minus, &[i64::MIN]), None);
-        assert_eq!(int(IntOp::Power, &[-2, 63]), Some(i64::MIN));
-        assert_eq!(int(IntOp::Power, &[2, 62]), Some(1 << 62));
-        assert_eq!(int(IntOp::Power, &[2, 63]), None);
-        assert_eq!(int(IntOp::Power, &[0, 0]), Some(1));
-        assert_eq!(int(IntOp::Power, &[0, i64::MAX]), Some(0));
-        assert_eq!(int(IntOp::Power, &[1, i64::MAX]), Some(1));
-        assert_eq!(int(IntOp::Power, &[-1, i64::MAX]), Some(-1));
-        assert_eq!(int(IntOp::Power, &[-1, i64::MAX - 1]), Some(1));
+        assert_eq!(int("div", &[-7, 2]), Some(-4));
+        assert_eq!(int("div", &[-7, -2]), Some(4));
+        assert_eq!(int("div", &[i64::MIN, -1]), None);
+        assert_eq!(int("mod", &[-7, 2]), Some(1));
+        assert_eq!(int("mod", &[-7, -2]), Some(1));
+        assert_eq!(int("mod", &[i64::MIN, -1]), Some(0));
+        assert_eq!(int("div", &[7, -2]), Some(-3));
+        assert_eq!(int("mod", &[7, -2]), Some(1));
+        assert_eq!(int("div", &[-1, i64::MIN]), Some(1));
+        assert_eq!(int("mod", &[-1, i64::MIN]), Some(i64::MAX));
+        assert_eq!(int("minus", &[i64::MIN]), None);
+        assert_eq!(int("power", &[-2, 63]), Some(i64::MIN));
+        assert_eq!(int("power", &[2, 62]), Some(1 << 62));
+        assert_eq!(int("power", &[2, 63]), None);
+        assert_eq!(int("power", &[0, 0]), Some(1));
+        assert_eq!(int("power", &[0, i64::MAX]), Some(0));
+        assert_eq!(int("power", &[1, i64::MAX]), Some(1));
+        assert_eq!(int("power", &[-1, i64::MAX]), Some(-1));
+        assert_eq!(int("power", &[-1, i64::MAX - 1]), Some(1));
     }
 
     #[test]

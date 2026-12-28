@@ -1,6 +1,7 @@
 //! Parse equates, which bind a name to a type, type set or constant expression at the start of a module or
 //! body.
 
+use crate::error::ResultExt;
 use crate::lex::{Token, TokenStream};
 
 use super::{ParseError, SyntaxExpectation, ast, cover, expression::parse_constant};
@@ -56,7 +57,7 @@ fn parse_equate(ts: &mut TokenStream, name: String) -> Result<ast::SpannedEquate
     let value = if ts.is_next(&Token::LBrace) {
         ast::Constant::TypeSet(Box::new(super::module::parse_type_set(ts)?))
     } else {
-        parse_constant(ts).map_err(|error| error.at(start_span))?
+        parse_constant(ts).at(start_span)?
     };
     let span = cover([start_span, ts.previous_span()]);
     ts.skip_semi();

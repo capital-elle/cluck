@@ -141,9 +141,6 @@ impl From<TokenError> for ParseError {
     fn from(e: TokenError) -> Self {
         match e {
             TokenError::UnexpectedEOF { span } => ParseError::UnexpectedEOF.at(span),
-            TokenError::UnexpectedType { got, want, span } => {
-                ParseError::UnexpectedToken { got, want }.at(span)
-            }
             TokenError::UnexpectedToken { got, want, span } => {
                 ParseError::UnexpectedToken { got, want }.at(span)
             }

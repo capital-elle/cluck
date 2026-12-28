@@ -6,10 +6,26 @@ use std::fmt;
 use std::path::PathBuf;
 
 use crate::codegen::CodeGenError;
-use crate::lex::LexicalError;
+use crate::lex::{LexicalError, SourceSpan};
 use crate::parser::ParseError;
 use crate::semantic::error::SemanticError;
 use crate::semantic::library::LibraryError;
+
+pub(crate) trait ResultExt {
+    fn at(self, span: Option<SourceSpan>) -> Self;
+}
+
+impl<T> ResultExt for Result<T, ParseError> {
+    fn at(self, span: Option<SourceSpan>) -> Self {
+        self.map_err(|error| error.at(span))
+    }
+}
+
+impl<T> ResultExt for Result<T, SemanticError> {
+    fn at(self, span: Option<SourceSpan>) -> Self {
+        self.map_err(|error| error.at(span))
+    }
+}
 
 #[derive(Debug)]
 pub enum CluckError {

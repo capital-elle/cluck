@@ -5,6 +5,7 @@ use super::{
     ast::{Decl, FieldSpec, TypeSpec},
     parse_comma_list, unexpected_syntax,
 };
+use crate::error::ResultExt;
 use crate::lex::{Token, TokenStream, token::TokenKind};
 
 /// Returns `true` if `token` is a reserved CLU type keyword (as opposed to a type identifier).
@@ -85,7 +86,7 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
         Token::Cvt => Ok(TypeSpec::Cvt),
         _ => Err(ParseError::ExpectedTypeSpecifier { got: tok }),
     };
-    result.map_err(|error| error.at(span))
+    result.at(span)
 }
 
 /// Parse `[ type_spec ]`, shared by `array` and `sequence` type specs and `force`.
