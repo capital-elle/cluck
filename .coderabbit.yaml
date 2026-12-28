@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  tools:
+    # CodeRabbit's sandbox can't build llvm-sys. CI runs clippy with LLVM installed.
+    clippy:
+      enabled: false
