@@ -11,6 +11,7 @@ use inkwell::values::{AnyValue, AnyValueEnum, AsValueRef, FunctionValue, GlobalV
 use super::builtin::decode_word;
 use super::error::CodeGenError;
 use super::expression::codegen_string_literal;
+use super::instance::define_routine;
 use super::outcome::{
     FAILURE, NORMAL, caller_buffer, return_status, routine_storage, routine_type, store_slot,
 };
@@ -269,17 +270,41 @@ fn emit_routine<'ctx>(
     cluster: Option<&sem_tree::Cluster>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let value = routine.codegen(fn_val, cluster, context)?;
-    let descriptor = if routine.parameters.is_empty() {
-        define_value(routine.name, fn_val, context)?
-    } else {
-        super::instance::define_routine(fn_val, &routine.body.own_vars, context)
+    if fn_val.get_first_basic_block().is_some() {
+        return Err(CodeGenError::SymbolAlreadyDefined(routine.name.to_owned()));
+    }
+    let define = || {
+        routine.codegen(fn_val, cluster, context)?;
+        if routine.parameters.is_empty() {
+            define_value(routine.name, fn_val, context)
+        } else {
+            Ok(define_routine(fn_val, &routine.body.own_vars, context))
+        }
     };
+    let descriptor = define().inspect_err(|_| discard_body(fn_val, context))?;
     if cluster.is_some_and(|c| !c.operations.contains(routine.name)) {
         fn_val.set_linkage(Linkage::Internal);
         descriptor.set_linkage(Linkage::Internal);
     }
-    Ok(value)
+    Ok(fn_val.as_any_value_enum())
+}
+
+fn discard_body<'ctx>(function: FunctionValue<'ctx>, context: &CodeGenContext<'ctx>) {
+    if function.get_first_basic_block().is_none() {
+        return;
+    }
+    // Blocks can refer to one another in cycles. Let LLVM drop all their references
+    // together while keeping the original declaration and its callers intact.
+    let discarded = context
+        .module
+        .add_function("", function.get_type(), Some(Linkage::Private));
+    while let Some(block) = function.get_first_basic_block() {
+        block.remove_from_function().unwrap();
+        discarded.append_existing_basic_block(block);
+    }
+    // SAFETY: The builder has been restored. Nothing outside this temporary function
+    // refers to it, its blocks or their instructions.
+    unsafe { discarded.delete() };
 }
 
 /// Define the record and entry that let `function`, the routine `name`, be used as a value. Any
@@ -311,16 +336,13 @@ pub(super) struct RoutineDef<'a> {
 }
 
 impl RoutineDef<'_> {
-    /// Emit the routine into `fn_val`, its declared function.
+    /// Emit the routine into `fn_val`, which must still be a declaration.
     pub(super) fn codegen<'ctx>(
         &self,
         fn_val: FunctionValue<'ctx>,
         cluster: Option<&sem_tree::Cluster>,
         context: &CodeGenContext<'ctx>,
-    ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-        if fn_val.get_first_basic_block().is_some() {
-            return Err(CodeGenError::SymbolAlreadyDefined(self.name.to_owned()));
-        }
+    ) -> Result<(), CodeGenError> {
         let cluster_own_vars = cluster.map_or(&[][..], |cluster| &cluster.own_vars);
         let (slots, checked) = routine_storage(cluster_own_vars, self.body, context)?;
         let slots = if !self.parameters.is_empty()
@@ -339,8 +361,7 @@ impl RoutineDef<'_> {
         }
         context.emit_function(fn_val, state, slots, || {
             self.codegen_body(fn_val, cluster, context)
-        })?;
-        Ok(fn_val.as_any_value_enum())
+        })
     }
 
     /// Emit the arguments and the body into the entry block, inside the arguments' scope.
@@ -764,6 +785,58 @@ mod tests {
         // `caller` and `bag$elements` each have an adapter too.
         assert_eq!(context.module.get_functions().count(), 5);
         context.module.verify().unwrap();
+    }
+
+    #[test]
+    fn failed_procedure_can_be_retried_on_the_same_declaration() {
+        use inkwell::values::BasicValue;
+
+        // Taking target as a value defers lookup until after the loop has been emitted.
+        let (module, _) = analyze_str(
+            "choose = proc (again: bool) returns (proctype ())
+                 while again do again := false end
+                 return (target)
+             end choose
+             target = proc () end target
+             caller = proc () returns (proctype ()) return (choose(true)) end caller",
+        );
+        let module = module.unwrap();
+        let [
+            TopLevelItem::Procedure(choose),
+            TopLevelItem::Procedure(target),
+            TopLevelItem::Procedure(caller),
+        ] = module.components.as_slice()
+        else {
+            unreachable!()
+        };
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "retry");
+        let declaration = declare_procedure(choose, &context).unwrap();
+        caller.codegen(&context).unwrap();
+        let pointer = declaration.as_global_value().as_pointer_value();
+        let call = pointer.get_first_use().unwrap();
+
+        assert_eq!(
+            choose.codegen(&context).unwrap_err(),
+            CodeGenError::SymbolNotFoundInScope("target".into())
+        );
+        assert_eq!(declaration.count_basic_blocks(), 0);
+        assert_eq!(pointer.get_first_use(), Some(call));
+        context.module.verify().unwrap();
+
+        target.codegen(&context).unwrap();
+        assert_eq!(
+            choose.codegen(&context).unwrap(),
+            declaration.as_any_value_enum()
+        );
+        context.module.verify().unwrap();
+
+        let defined = context.get_ir();
+        assert_eq!(
+            choose.codegen(&context).unwrap_err(),
+            CodeGenError::SymbolAlreadyDefined("choose".into())
+        );
+        assert_eq!(context.get_ir(), defined);
     }
 
     #[test]
