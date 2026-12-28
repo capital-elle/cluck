@@ -3,7 +3,7 @@
 
 use inkwell::{AddressSpace, types::BasicTypeEnum};
 
-use crate::semantic::sem_tree::{self, TypeSpec};
+use crate::semantic::sem_tree::TypeSpec;
 
 use super::CodeGenContext;
 
@@ -79,12 +79,11 @@ impl MachineType {
     }
 }
 
-pub trait LLVMTypes {
-    fn to_basic_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicTypeEnum<'ctx>;
-}
-
-impl LLVMTypes for sem_tree::TypeSpec {
-    fn to_basic_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicTypeEnum<'ctx> {
+impl TypeSpec {
+    pub(super) fn to_basic_type<'ctx>(
+        &self,
+        context: &CodeGenContext<'ctx>,
+    ) -> BasicTypeEnum<'ctx> {
         MachineType::of(self).basic_type(context)
     }
 }

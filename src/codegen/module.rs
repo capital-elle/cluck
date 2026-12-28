@@ -16,7 +16,6 @@ use super::outcome::{
 };
 use super::routine::bind_own_vars;
 use super::routine_value::{define_record, emit_adapter, routine_record};
-use super::typespec::LLVMTypes;
 use super::{CodeGen, CodeGenContext, FunctionState, Outputs, Signature, iter_symbol, proc_symbol};
 use crate::semantic::sem_tree::{self, LinkTarget};
 

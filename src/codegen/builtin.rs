@@ -15,7 +15,7 @@ use super::outcome::{call_routine, load_slot, routine_type};
 use super::real_ops::emit_real_op;
 use super::record::emit_component_op;
 use super::record_ops::{emit_helper_call, emit_identity};
-use super::typespec::{LLVMTypes, MachineType};
+use super::typespec::MachineType;
 use super::{CodeGen, CodeGenContext, to_call_arg};
 use crate::parser::ast;
 use crate::semantic::builtins::{

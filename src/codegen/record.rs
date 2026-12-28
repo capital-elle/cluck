@@ -9,7 +9,7 @@ use super::any::{convert, finish_conversion, includes, unconverted};
 use super::builtin::emit_builtin;
 use super::error::CodeGenError;
 use super::outcome::{self, load_slot, store_slot};
-use super::typespec::{LLVMTypes, MachineType};
+use super::typespec::MachineType;
 use super::{CodeGen, CodeGenContext};
 use crate::semantic::builtins::{
     ComponentOp, ONEOF_NEW, RECORD_CONSTRUCTOR_NEW, ResolvedOp, STRUCT_CONSTRUCTOR_NEW, VARIANT_NEW,
