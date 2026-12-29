@@ -771,25 +771,29 @@ lib: |-
   lib: [
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [
-                  Bool,
-              ],
-              returns: [
-                  Struct(
-                      {
-                          label: String,
-                          origin: Record(
+              signature: Signature {
+                  args: [
+                      Bool,
+                  ],
+                  outputs: Returns(
+                      [
+                          Struct(
                               {
-                                  x: Int,
-                                  y: Int,
+                                  label: String,
+                                  origin: Record(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
                               },
                           ),
-                      },
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

@@ -283,28 +283,32 @@ lib: |-
   lib: [
       (
           "read_fields",
-          Proc {
+          Routine {
               name: "read_fields",
-              args: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                      Struct(
+                          {
+                              active: Bool,
+                              name: String,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                          String,
+                          Bool,
+                      ],
                   ),
-                  Struct(
-                      {
-                          active: Bool,
-                          name: String,
-                      },
-                  ),
-              ],
-              returns: [
-                  Int,
-                  String,
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

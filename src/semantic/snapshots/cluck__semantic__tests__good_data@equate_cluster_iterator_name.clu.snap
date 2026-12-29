@@ -96,11 +96,15 @@ lib: |-
       ),
       (
           "run",
-          Proc {
+          Routine {
               name: "run",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

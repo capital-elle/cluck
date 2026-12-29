@@ -22,20 +22,11 @@ pub enum Convention {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Abstraction {
-    Proc {
+    /// A top-level procedure or iterator.
+    Routine {
         name: String,
-        args: Vec<TypeSpec>,
-        returns: Vec<TypeSpec>,
-        /// Sorted by name.
-        signals: Vec<ExceptionSpec>,
-        convention: Convention,
-    },
-    Iter {
-        name: String,
-        args: Vec<TypeSpec>,
-        yields: Vec<TypeSpec>,
-        /// Sorted by name.
-        signals: Vec<ExceptionSpec>,
+        /// The signals are sorted by name.
+        signature: Signature,
         convention: Convention,
     },
     /// A cluster (CLU §13.3), with every routine it defines.
@@ -55,21 +46,14 @@ impl Abstraction {
         // Declared signals get status numbers in name order (cluck_internals/exceptions.md), so
         // the order in the signals clause, which doesn't matter in CLU (§7.14), is dropped here.
         signals.sort_by(|a, b| a.name.cmp(&b.name));
-        match outputs {
-            Outputs::Returns(returns) => Abstraction::Proc {
-                name: name.to_owned(),
+        Abstraction::Routine {
+            name: name.to_owned(),
+            signature: Signature {
                 args,
-                returns,
+                outputs,
                 signals,
-                convention: Convention::Native,
             },
-            Outputs::Yields(yields) => Abstraction::Iter {
-                name: name.to_owned(),
-                args,
-                yields,
-                signals,
-                convention: Convention::Native,
-            },
+            convention: Convention::Native,
         }
     }
 }
@@ -354,7 +338,16 @@ impl Library {
     /// Look up a proc by name.
     pub fn get_proc(&self, name: &str) -> Result<&Abstraction, LibraryError> {
         match self.resolve(name).map(|(abstraction, _)| abstraction) {
-            Some(proc @ Abstraction::Proc { .. }) => Ok(proc),
+            Some(
+                proc @ Abstraction::Routine {
+                    signature:
+                        Signature {
+                            outputs: Outputs::Returns(_),
+                            ..
+                        },
+                    ..
+                },
+            ) => Ok(proc),
             Some(_) => Err(LibraryError::WrongAbstraction(name.to_owned())),
             None => Err(LibraryError::NotFound(name.to_owned())),
         }
@@ -363,7 +356,16 @@ impl Library {
     /// Look up an iterator by name.
     pub fn get_iter(&self, name: &str) -> Result<&Abstraction, LibraryError> {
         match self.resolve(name).map(|(abstraction, _)| abstraction) {
-            Some(iter @ Abstraction::Iter { .. }) => Ok(iter),
+            Some(
+                iter @ Abstraction::Routine {
+                    signature:
+                        Signature {
+                            outputs: Outputs::Yields(_),
+                            ..
+                        },
+                    ..
+                },
+            ) => Ok(iter),
             Some(_) => Err(LibraryError::WrongAbstraction(name.to_owned())),
             None => Err(LibraryError::NotFound(name.to_owned())),
         }
@@ -890,11 +892,13 @@ mod tests {
 
         assert_eq!(
             library.get_proc("proc"),
-            Ok(&Abstraction::Proc {
+            Ok(&Abstraction::Routine {
                 name: "proc".to_owned(),
-                args: vec![TypeSpec::Int, TypeSpec::Int],
-                returns: Vec::new(),
-                signals: Vec::new(),
+                signature: Signature {
+                    args: vec![TypeSpec::Int, TypeSpec::Int],
+                    outputs: Outputs::Returns(Vec::new()),
+                    signals: Vec::new(),
+                },
                 convention: Convention::Native,
             })
         );
@@ -942,7 +946,7 @@ mod tests {
         assert!(matches!(
             lib.resolve("working_dir"),
             Some((
-                Abstraction::Proc { .. },
+                Abstraction::Routine { .. },
                 super::LinkTarget::Runtime("CLU_RT_working_dir")
             ))
         ));
@@ -1045,14 +1049,16 @@ mod tests {
 
         assert_eq!(
             library.get_iter("count"),
-            Ok(&Abstraction::Iter {
+            Ok(&Abstraction::Routine {
                 name: "count".to_owned(),
-                args: vec![TypeSpec::Int],
-                yields: vec![TypeSpec::Int],
-                signals: vec![ExceptionSpec {
-                    name: "oops".to_owned(),
-                    types: Vec::new(),
-                }],
+                signature: Signature {
+                    args: vec![TypeSpec::Int],
+                    outputs: Outputs::Yields(vec![TypeSpec::Int]),
+                    signals: vec![ExceptionSpec {
+                        name: "oops".to_owned(),
+                        types: Vec::new(),
+                    }],
+                },
                 convention: Convention::Native,
             })
         );

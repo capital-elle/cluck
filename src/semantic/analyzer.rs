@@ -724,8 +724,14 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn process_procedure(&mut self, p: &ast::Procedure) -> Result<Procedure, SemanticError> {
-        let Some(Abstraction::Proc {
-            returns, signals, ..
+        let Some(Abstraction::Routine {
+            signature:
+                Signature {
+                    outputs: Outputs::Returns(returns),
+                    signals,
+                    ..
+                },
+            ..
         }) = self.lib.definition(&p.name, LinkTarget::Compiled)
         else {
             return Err(SemanticError::UndefinedSymbol(p.name.clone()));
@@ -744,8 +750,14 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn process_iterator(&mut self, it: &ast::Iter) -> Result<Iter, SemanticError> {
-        let Some(Abstraction::Iter {
-            yields, signals, ..
+        let Some(Abstraction::Routine {
+            signature:
+                Signature {
+                    outputs: Outputs::Yields(yields),
+                    signals,
+                    ..
+                },
+            ..
         }) = self.lib.definition(&it.name, LinkTarget::Compiled)
         else {
             return Err(SemanticError::UndefinedSymbol(it.name.clone()));
@@ -879,28 +891,18 @@ impl<'lib> Analyzer<'lib> {
             let prototype = match &callee.operation {
                 None => {
                     let name = &callee.abstraction;
-                    let definition = self.lib.definition(name, callee.target);
-                    let (args, outputs, signals) = match definition {
-                        Some(Abstraction::Proc {
-                            args,
-                            returns,
-                            signals,
-                            ..
-                        }) => (args, Outputs::Returns(returns.clone()), signals),
-                        Some(Abstraction::Iter {
-                            args,
-                            yields,
-                            signals,
-                            ..
-                        }) => (args, Outputs::Yields(yields.clone()), signals),
-                        _ => return Err(undefined()),
+                    let Some(Abstraction::Routine { signature, .. }) =
+                        self.lib.definition(name, callee.target)
+                    else {
+                        return Err(undefined());
                     };
+                    let signature = signature.clone();
                     Prototype {
                         target: callee.target,
                         name: callee.key(),
-                        args: args.clone(),
-                        outputs,
-                        signals: signals.clone(),
+                        args: signature.args,
+                        outputs: signature.outputs,
+                        signals: signature.signals,
                     }
                 }
                 Some(operation) => {
@@ -2370,35 +2372,23 @@ impl<'lib> Analyzer<'lib> {
             .lib
             .resolve(name)
             .ok_or_else(|| SemanticError::UndefinedSymbol(name.to_owned()))?;
-        let (args, results, signals, convention, kind) = match definition {
-            Abstraction::Proc {
-                args,
-                returns,
-                signals,
-                convention,
-                ..
-            } => (args, returns, signals, convention, CallKind::Procedure),
-            Abstraction::Iter {
-                args,
-                yields,
-                signals,
-                convention,
-                ..
-            } => (args, yields, signals, convention, CallKind::Iterator),
-            _ => return Err(SemanticError::UndefinedSymbol(name.to_owned())),
+        let Abstraction::Routine {
+            signature,
+            convention,
+            ..
+        } = definition
+        else {
+            return Err(SemanticError::UndefinedSymbol(name.to_owned()));
         };
         if *convention != super::library::Convention::Native {
             return Err(SemanticError::Unsupported(
                 "foreign routine as a value".into(),
             ));
         }
-        Ok(named_constant(
-            RoutineName::Named(Callee::top_level(name, target)),
-            kind,
-            args,
-            results,
-            signals,
-        ))
+        Ok(ConstValue::Routine {
+            typ: signature.value_type(),
+            routine: RoutineName::Named(Callee::top_level(name, target)),
+        })
     }
 
     /// A name that a scope binds as a routine, as a value: an operation of `cluster`, or else the
@@ -2732,31 +2722,16 @@ impl<'lib> Analyzer<'lib> {
             .lib
             .resolve(name)
             .ok_or_else(|| SemanticError::UndefinedSymbol(name.to_owned()))?;
-        let (formals, results, signals) = match definition {
-            Abstraction::Proc {
-                args,
-                returns,
-                signals,
-                ..
-            } => {
-                if kind == CallKind::Iterator {
-                    return Err(SemanticError::NotAnIterator(name.clone()));
-                }
-                (args, returns, signals)
-            }
-            Abstraction::Iter {
-                args,
-                yields,
-                signals,
-                ..
-            } => {
-                if kind == CallKind::Procedure {
-                    return Err(SemanticError::IteratorCall(name.clone()));
-                }
-                (args, yields, signals)
-            }
-            _ => return Err(SemanticError::UndefinedSymbol(name.clone())),
+        let Abstraction::Routine { signature, .. } = definition else {
+            return Err(SemanticError::UndefinedSymbol(name.clone()));
         };
+        let results = match (&signature.outputs, kind) {
+            (Outputs::Returns(types), CallKind::Procedure)
+            | (Outputs::Yields(types), CallKind::Iterator) => types,
+            (Outputs::Returns(_), _) => return Err(SemanticError::NotAnIterator(name.clone())),
+            (Outputs::Yields(_), _) => return Err(SemanticError::IteratorCall(name.clone())),
+        };
+        let (formals, signals) = (&signature.args, &signature.signals);
         if is_external {
             self.record_external(name)?;
         }
@@ -3620,27 +3595,6 @@ fn cluster_constant(cluster: &str, name: &str, routine: &ClusterRoutine) -> Cons
     ConstValue::Routine {
         typ: routine.signature.value_type(),
         routine: RoutineName::Named(Callee::operation(cluster, name)),
-    }
-}
-
-fn named_constant(
-    routine: RoutineName,
-    kind: CallKind,
-    args: &[TypeSpec],
-    results: &[TypeSpec],
-    signals: &[ExceptionSpec],
-) -> ConstValue {
-    let signature = Arc::new(RoutineType {
-        args: args.to_vec(),
-        results: results.to_vec(),
-        signals: signals.to_vec(),
-    });
-    ConstValue::Routine {
-        typ: match kind {
-            CallKind::Procedure => TypeSpec::Procedure(signature),
-            CallKind::Iterator => TypeSpec::Iterator(signature),
-        },
-        routine,
     }
 }
 

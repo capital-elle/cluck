@@ -82,13 +82,17 @@ lib: |-
   lib: [
       (
           "run",
-          Proc {
+          Routine {
               name: "run",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

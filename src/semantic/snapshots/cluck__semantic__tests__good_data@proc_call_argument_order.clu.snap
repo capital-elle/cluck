@@ -211,42 +211,54 @@ lib: |-
   lib: [
       (
           "note",
-          Proc {
+          Routine {
               name: "note",
-              args: [
-                  Bool,
-                  Int,
-              ],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Bool,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "pick",
-          Proc {
+          Routine {
               name: "pick",
-              args: [
-                  Bool,
-                  Int,
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Bool,
+                      Int,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

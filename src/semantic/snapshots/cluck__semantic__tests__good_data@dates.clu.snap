@@ -269,15 +269,19 @@ lib: |-
   lib: [
       (
           "stamp",
-          Proc {
+          Routine {
               name: "stamp",
-              args: [
-                  Stream,
-              ],
-              returns: [
-                  Date,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Stream,
+                  ],
+                  outputs: Returns(
+                      [
+                          Date,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

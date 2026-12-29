@@ -680,15 +680,19 @@ lib: |-
   lib: [
       (
           "count",
-          Iter {
+          Routine {
               name: "count",
-              args: [
-                  Int,
-              ],
-              yields: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Yields(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
@@ -732,37 +736,45 @@ lib: |-
       ),
       (
           "first",
-          Proc {
+          Routine {
               name: "first",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [
-                  Cluster(
-                      wrapper(
-                          [
-                              Type(
-                                  Cluster(
-                                      "counter",
+              signature: Signature {
+                  args: [
+                      Cluster(
+                          wrapper(
+                              [
+                                  Type(
+                                      Cluster(
+                                          "counter",
+                                      ),
                                   ),
-                              ),
-                          ],
+                              ],
+                          ),
                       ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
                   ),
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

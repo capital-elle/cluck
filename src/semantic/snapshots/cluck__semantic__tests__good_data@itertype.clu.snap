@@ -231,71 +231,83 @@ lib: |-
   lib: [
       (
           "rows",
-          Iter {
+          Routine {
               name: "rows",
-              args: [
-                  Int,
-              ],
-              yields: [
-                  Int,
-                  Bool,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "a",
-                      types: [
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Yields(
+                      [
                           Int,
+                          Bool,
                       ],
-                  },
-                  ExceptionSpec {
-                      name: "z",
-                      types: [],
-                  },
-              ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "a",
+                          types: [
+                              Int,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "z",
+                          types: [],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),
       (
           "run",
-          Proc {
+          Routine {
               name: "run",
-              args: [
-                  Iterator(
-                      RoutineType {
-                          args: [
-                              Int,
-                          ],
-                          results: [
-                              Int,
-                              Bool,
-                          ],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "a",
-                                  types: [
-                                      Int,
-                                  ],
-                              },
-                              ExceptionSpec {
-                                  name: "z",
-                                  types: [],
-                              },
-                          ],
-                      },
+              signature: Signature {
+                  args: [
+                      Iterator(
+                          RoutineType {
+                              args: [
+                                  Int,
+                              ],
+                              results: [
+                                  Int,
+                                  Bool,
+                              ],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "a",
+                                      types: [
+                                          Int,
+                                      ],
+                                  },
+                                  ExceptionSpec {
+                                      name: "z",
+                                      types: [],
+                                  },
+                              ],
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [],
                   ),
-              ],
-              returns: [],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "test",
-          Proc {
+          Routine {
               name: "test",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

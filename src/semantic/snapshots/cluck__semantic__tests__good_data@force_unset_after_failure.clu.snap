@@ -137,13 +137,17 @@ lib: |-
   lib: [
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

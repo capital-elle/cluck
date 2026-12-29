@@ -522,23 +522,31 @@ lib: |-
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "tally",
-          Proc {
+          Routine {
               name: "tally",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

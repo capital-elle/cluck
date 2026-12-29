@@ -166,17 +166,21 @@ lib: |-
   lib: [
       (
           "build",
-          Proc {
+          Routine {
               name: "build",
-              args: [],
-              returns: [
-                  Array(
-                      Array(
-                          Bool,
-                      ),
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Array(
+                                  Bool,
+                              ),
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

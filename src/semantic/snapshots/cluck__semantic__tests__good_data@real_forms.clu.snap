@@ -235,15 +235,19 @@ lib: |-
   lib: [
       (
           "format",
-          Proc {
+          Routine {
               name: "format",
-              args: [],
-              returns: [
-                  String,
-                  String,
-                  String,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          String,
+                          String,
+                          String,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

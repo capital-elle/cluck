@@ -721,113 +721,129 @@ lib: |-
   lib: [
       (
           "flip",
-          Proc {
+          Routine {
               name: "flip",
-              args: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "nested_repack",
-          Proc {
+          Routine {
               name: "nested_repack",
-              args: [
-                  Record(
-                      {
-                          a: Struct(
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              a: Struct(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                              b: Bool,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Record(
                               {
-                                  x: Int,
-                                  y: Int,
+                                  a: Struct(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                                  b: Bool,
                               },
                           ),
-                          b: Bool,
-                      },
+                      ],
                   ),
-              ],
-              returns: [
-                  Record(
-                      {
-                          a: Struct(
-                              {
-                                  x: Int,
-                                  y: Int,
-                              },
-                          ),
-                          b: Bool,
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "repack",
-          Proc {
+          Routine {
               name: "repack",
-              args: [
-                  Struct(
-                      {
-                          age: Int,
-                          name: String,
-                      },
+              signature: Signature {
+                  args: [
+                      Struct(
+                          {
+                              age: Int,
+                              name: String,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Struct(
+                              {
+                                  age: Int,
+                                  name: String,
+                              },
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Struct(
-                      {
-                          age: Int,
-                          name: String,
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                      Struct(
+                          {
+                              age: Int,
+                              name: String,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      ],
                   ),
-                  Struct(
-                      {
-                          age: Int,
-                          name: String,
-                      },
-                  ),
-              ],
-              returns: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

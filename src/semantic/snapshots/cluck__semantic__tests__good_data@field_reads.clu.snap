@@ -1035,81 +1035,89 @@ lib: |-
   lib: [
       (
           "make_point",
-          Proc {
+          Routine {
               name: "make_point",
-              args: [],
-              returns: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
-                  ),
-                  Array(
+              signature: Signature {
+                  args: [
                       Record(
                           {
                               x: Int,
                               y: Int,
                           },
                       ),
-                  ),
-                  Record(
-                      {
-                          inner: Struct(
-                              {
-                                  active: Bool,
-                                  name: String,
-                                  xs: Array(
-                                      Int,
-                                  ),
-                              },
-                          ),
-                          pt: Record(
+                      Array(
+                          Record(
                               {
                                   x: Int,
                                   y: Int,
                               },
                           ),
-                      },
+                      ),
+                      Record(
+                          {
+                              inner: Struct(
+                                  {
+                                      active: Bool,
+                                      name: String,
+                                      xs: Array(
+                                          Int,
+                                      ),
+                                  },
+                              ),
+                              pt: Record(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                          },
+                      ),
+                      Record(
+                          {
+                              get_x: Int,
+                              xs: Array(
+                                  Int,
+                              ),
+                          },
+                      ),
+                      Struct(
+                          {
+                              active: Bool,
+                              name: String,
+                              xs: Array(
+                                  Int,
+                              ),
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
                   ),
-                  Record(
-                      {
-                          get_x: Int,
-                          xs: Array(
-                              Int,
-                          ),
-                      },
-                  ),
-                  Struct(
-                      {
-                          active: Bool,
-                          name: String,
-                          xs: Array(
-                              Int,
-                          ),
-                      },
-                  ),
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

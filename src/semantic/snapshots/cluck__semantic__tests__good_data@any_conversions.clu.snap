@@ -766,61 +766,77 @@ lib: |-
   lib: [
       (
           "items",
-          Iter {
+          Routine {
               name: "items",
-              args: [],
-              yields: [
-                  Any,
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Yields(
+                      [
+                          Any,
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "pair",
-          Proc {
+          Routine {
               name: "pair",
-              args: [],
-              returns: [
-                  Int,
-                  Any,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                          Any,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "take",
-          Proc {
+          Routine {
               name: "take",
-              args: [
-                  Any,
-                  Int,
-              ],
-              returns: [
-                  Any,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "bad",
-                      types: [
+              signature: Signature {
+                  args: [
+                      Any,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
                           Any,
                       ],
-                  },
-              ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad",
+                          types: [
+                              Any,
+                          ],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [
-                  Any,
-              ],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Any,
+                  ],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

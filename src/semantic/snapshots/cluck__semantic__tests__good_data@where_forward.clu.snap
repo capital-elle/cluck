@@ -578,20 +578,24 @@ lib: |-
   lib: [
       (
           "check",
-          Proc {
+          Routine {
               name: "check",
-              args: [
-                  Parameter(
-                      FormalId {
-                          owner: "check",
-                          name: "t",
-                      },
+              signature: Signature {
+                  args: [
+                      Parameter(
+                          FormalId {
+                              owner: "check",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
                   ),
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
@@ -634,36 +638,44 @@ lib: |-
       ),
       (
           "forward",
-          Proc {
+          Routine {
               name: "forward",
-              args: [
-                  Parameter(
-                      FormalId {
-                          owner: "forward",
-                          name: "u",
-                      },
+              signature: Signature {
+                  args: [
+                      Parameter(
+                          FormalId {
+                              owner: "forward",
+                              name: "u",
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
                   ),
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [
-                  Cluster(
-                      "flag",
+              signature: Signature {
+                  args: [
+                      Cluster(
+                          "flag",
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
                   ),
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

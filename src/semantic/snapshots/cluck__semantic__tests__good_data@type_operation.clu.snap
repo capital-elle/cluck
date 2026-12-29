@@ -365,29 +365,37 @@ lib: |-
   lib: [
       (
           "size_of",
-          Proc {
+          Routine {
               name: "size_of",
-              args: [
-                  Array(
-                      Bool,
+              signature: Signature {
+                  args: [
+                      Array(
+                          Bool,
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
                   ),
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

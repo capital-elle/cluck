@@ -398,31 +398,39 @@ lib: |-
   lib: [
       (
           "pass_along",
-          Proc {
+          Routine {
               name: "pass_along",
-              args: [
-                  Sequence(
-                      Int,
+              signature: Signature {
+                  args: [
+                      Sequence(
+                          Int,
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Sequence(
+                              Int,
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Sequence(
-                      Int,
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

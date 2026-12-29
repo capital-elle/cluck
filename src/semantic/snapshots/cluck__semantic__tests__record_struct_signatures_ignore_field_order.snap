@@ -139,61 +139,69 @@ lib: |-
   lib: [
       (
           "accept",
-          Proc {
+          Routine {
               name: "accept",
-              args: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                      Struct(
+                          {
+                              a: Int,
+                              b: String,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Struct(
+                              {
+                                  a: Int,
+                                  b: String,
+                              },
+                          ),
+                      ],
                   ),
-                  Struct(
-                      {
-                          a: Int,
-                          b: String,
-                      },
-                  ),
-              ],
-              returns: [
-                  Struct(
-                      {
-                          a: Int,
-                          b: String,
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                      Struct(
+                          {
+                              a: Int,
+                              b: String,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Struct(
+                              {
+                                  a: Int,
+                                  b: String,
+                              },
+                          ),
+                      ],
                   ),
-                  Struct(
-                      {
-                          a: Int,
-                          b: String,
-                      },
-                  ),
-              ],
-              returns: [
-                  Struct(
-                      {
-                          a: Int,
-                          b: String,
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

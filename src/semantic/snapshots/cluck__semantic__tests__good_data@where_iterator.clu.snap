@@ -232,30 +232,38 @@ lib: |-
   lib: [
       (
           "each",
-          Iter {
+          Routine {
               name: "each",
-              args: [
-                  Parameter(
-                      FormalId {
-                          owner: "each",
-                          name: "t",
-                      },
+              signature: Signature {
+                  args: [
+                      Parameter(
+                          FormalId {
+                              owner: "each",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  outputs: Yields(
+                      [
+                          Char,
+                      ],
                   ),
-              ],
-              yields: [
-                  Char,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "run",
-          Proc {
+          Routine {
               name: "run",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

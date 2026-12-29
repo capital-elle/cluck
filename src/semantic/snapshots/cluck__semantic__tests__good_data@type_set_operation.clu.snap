@@ -340,40 +340,52 @@ lib: |-
   lib: [
       (
           "p",
-          Proc {
+          Routine {
               name: "p",
-              args: [
-                  Array(
-                      Parameter(
-                          FormalId {
-                              owner: "p",
-                              name: "t",
-                          },
+              signature: Signature {
+                  args: [
+                      Array(
+                          Parameter(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
                       ),
+                  ],
+                  outputs: Returns(
+                      [],
                   ),
-              ],
-              returns: [],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "q",
-          Proc {
+          Routine {
               name: "q",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "r",
-          Proc {
+          Routine {
               name: "r",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

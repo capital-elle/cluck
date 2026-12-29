@@ -167,30 +167,34 @@ lib: |-
   lib: [
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [
-                  Record(
-                      {
-                          n: Int,
-                          xs: Array(
-                              Int,
-                          ),
-                      },
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              n: Int,
+                              xs: Array(
+                                  Int,
+                              ),
+                          },
+                      ),
+                      Record(
+                          {
+                              n: Int,
+                              xs: Array(
+                                  Int,
+                              ),
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
                   ),
-                  Record(
-                      {
-                          n: Int,
-                          xs: Array(
-                              Int,
-                          ),
-                      },
-                  ),
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

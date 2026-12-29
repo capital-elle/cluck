@@ -422,57 +422,69 @@ lib: |-
   lib: [
       (
           "check",
-          Proc {
+          Routine {
               name: "check",
-              args: [
-                  Parameter(
-                      FormalId {
-                          owner: "check",
-                          name: "u",
-                      },
+              signature: Signature {
+                  args: [
+                      Parameter(
+                          FormalId {
+                              owner: "check",
+                              name: "u",
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
                   ),
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "less",
-          Proc {
+          Routine {
               name: "less",
-              args: [
-                  Parameter(
-                      FormalId {
-                          owner: "less",
-                          name: "t",
-                      },
+              signature: Signature {
+                  args: [
+                      Parameter(
+                          FormalId {
+                              owner: "less",
+                              name: "t",
+                          },
+                      ),
+                      Parameter(
+                          FormalId {
+                              owner: "less",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
                   ),
-                  Parameter(
-                      FormalId {
-                          owner: "less",
-                          name: "t",
-                      },
-                  ),
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "pick",
-          Proc {
+          Routine {
               name: "pick",
-              args: [],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

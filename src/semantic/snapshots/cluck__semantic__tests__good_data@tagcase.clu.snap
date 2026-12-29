@@ -270,27 +270,31 @@ lib: |-
   lib: [
       (
           "area",
-          Proc {
+          Routine {
               name: "area",
-              args: [
-                  Oneof(
-                      {
-                          circle: Real,
-                          rect: Null,
-                          square: Null,
-                      },
+              signature: Signature {
+                  args: [
+                      Oneof(
+                          {
+                              circle: Real,
+                              rect: Null,
+                              square: Null,
+                          },
+                      ),
+                      Variant(
+                          {
+                              n: Int,
+                              text: String,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Real,
+                      ],
                   ),
-                  Variant(
-                      {
-                          n: Int,
-                          text: String,
-                      },
-                  ),
-              ],
-              returns: [
-                  Real,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

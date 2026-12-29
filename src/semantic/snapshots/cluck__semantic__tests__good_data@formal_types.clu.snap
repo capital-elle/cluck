@@ -331,34 +331,25 @@ lib: |-
       ),
       (
           "pick",
-          Proc {
+          Routine {
               name: "pick",
-              args: [
-                  Parameter(
-                      FormalId {
-                          owner: "pick",
-                          name: "t",
-                      },
-                  ),
-                  Parameter(
-                      FormalId {
-                          owner: "pick",
-                          name: "u",
-                      },
-                  ),
-              ],
-              returns: [
-                  Parameter(
-                      FormalId {
-                          owner: "pick",
-                          name: "t",
-                      },
-                  ),
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "bad",
-                      types: [
+              signature: Signature {
+                  args: [
+                      Parameter(
+                          FormalId {
+                              owner: "pick",
+                              name: "t",
+                          },
+                      ),
+                      Parameter(
+                          FormalId {
+                              owner: "pick",
+                              name: "u",
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
                           Parameter(
                               FormalId {
                                   owner: "pick",
@@ -366,8 +357,21 @@ lib: |-
                               },
                           ),
                       ],
-                  },
-              ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad",
+                          types: [
+                              Parameter(
+                                  FormalId {
+                                      owner: "pick",
+                                      name: "t",
+                                  },
+                              ),
+                          ],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),

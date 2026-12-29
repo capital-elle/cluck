@@ -1,6 +1,5 @@
 ---
 source: src/semantic/mod.rs
-assertion_line: 52
 expression: s
 input_file: src/semantic/test_inputs/good/filesystem.clu
 ---
@@ -222,16 +221,20 @@ lib: |-
   lib: [
       (
           "move",
-          Proc {
+          Routine {
               name: "move",
-              args: [
-                  FileName,
-                  FileName,
-              ],
-              returns: [
-                  String,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      FileName,
+                      FileName,
+                  ],
+                  outputs: Returns(
+                      [
+                          String,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

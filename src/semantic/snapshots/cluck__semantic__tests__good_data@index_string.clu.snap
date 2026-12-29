@@ -74,15 +74,19 @@ lib: |-
   lib: [
       (
           "read",
-          Proc {
+          Routine {
               name: "read",
-              args: [
-                  String,
-              ],
-              returns: [
-                  Char,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      String,
+                  ],
+                  outputs: Returns(
+                      [
+                          Char,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

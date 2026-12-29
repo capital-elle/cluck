@@ -1,0 +1,9 @@
+bag = cluster is create
+    rep = int
+    create = proc () returns (cvt)
+        return (0)
+    end create
+end bag
+start_up = proc ()
+    bag()
+end start_up

@@ -375,41 +375,53 @@ lib: |-
       ),
       (
           "count",
-          Iter {
+          Routine {
               name: "count",
-              args: [
-                  Int,
-              ],
-              yields: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Yields(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "pairs",
-          Iter {
+          Routine {
               name: "pairs",
-              args: [
-                  Int,
-                  Bool,
-              ],
-              yields: [
-                  Int,
-                  Bool,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                      Bool,
+                  ],
+                  outputs: Yields(
+                      [
+                          Int,
+                          Bool,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "twice",
-          Iter {
+          Routine {
               name: "twice",
-              args: [],
-              yields: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Yields(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

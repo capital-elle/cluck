@@ -726,52 +726,60 @@ lib: |-
       ),
       (
           "read",
-          Proc {
+          Routine {
               name: "read",
-              args: [
-                  Cluster(
-                      cell(
-                          [
-                              Type(
-                                  Parameter(
-                                      FormalId {
-                                          owner: "read",
-                                          name: "u",
-                                      },
+              signature: Signature {
+                  args: [
+                      Cluster(
+                          cell(
+                              [
+                                  Type(
+                                      Parameter(
+                                          FormalId {
+                                              owner: "read",
+                                              name: "u",
+                                          },
+                                      ),
                                   ),
-                              ),
-                              Int(
-                                  3,
-                              ),
-                          ],
+                                  Int(
+                                      3,
+                                  ),
+                              ],
+                          ),
                       ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Parameter(
+                              FormalId {
+                                  owner: "read",
+                                  name: "u",
+                              },
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Parameter(
-                      FormalId {
-                          owner: "read",
-                          name: "u",
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "run",
-          Proc {
+          Routine {
               name: "run",
-              args: [
-                  Array(
-                      Int,
+              signature: Signature {
+                  args: [
+                      Array(
+                          Int,
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
                   ),
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

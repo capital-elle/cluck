@@ -330,15 +330,19 @@ lib: |-
   lib: [
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [],
-              returns: [
-                  Any,
-                  Any,
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Any,
+                          Any,
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

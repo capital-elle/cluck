@@ -941,81 +941,93 @@ lib: |-
   lib: [
       (
           "apply",
-          Proc {
+          Routine {
               name: "apply",
-              args: [
-                  Procedure(
-                      RoutineType {
-                          args: [
-                              Int,
-                              Int,
-                          ],
-                          results: [
-                              Int,
-                          ],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "overflow",
-                                  types: [],
-                              },
-                              ExceptionSpec {
-                                  name: "zero_divide",
-                                  types: [],
-                              },
-                          ],
-                      },
+              signature: Signature {
+                  args: [
+                      Procedure(
+                          RoutineType {
+                              args: [
+                                  Int,
+                                  Int,
+                              ],
+                              results: [
+                                  Int,
+                              ],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "overflow",
+                                      types: [],
+                                  },
+                                  ExceptionSpec {
+                                      name: "zero_divide",
+                                      types: [],
+                                  },
+                              ],
+                          },
+                      ),
+                      Int,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
                   ),
-                  Int,
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "overflow",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "zero_divide",
-                      types: [],
-                  },
-              ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "overflow",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "zero_divide",
+                          types: [],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),
       (
           "joiner",
-          Proc {
+          Routine {
               name: "joiner",
-              args: [],
-              returns: [
-                  Procedure(
-                      RoutineType {
-                          args: [
-                              String,
-                              String,
-                          ],
-                          results: [
-                              String,
-                          ],
-                          signals: [],
-                      },
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Procedure(
+                              RoutineType {
+                                  args: [
+                                      String,
+                                      String,
+                                  ],
+                                  results: [
+                                      String,
+                                  ],
+                                  signals: [],
+                              },
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

@@ -333,42 +333,54 @@ lib: |-
   lib: [
       (
           "divmod",
-          Proc {
+          Routine {
               name: "divmod",
-              args: [
-                  Int,
-                  Int,
-              ],
-              returns: [
-                  Int,
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "lookup",
-          Proc {
+          Routine {
               name: "lookup",
-              args: [
-                  Int,
-              ],
-              returns: [
-                  Int,
-                  Bool,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                          Bool,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

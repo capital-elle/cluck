@@ -702,32 +702,36 @@ lib: |-
       ),
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [
-                  Cluster(
-                      box(
-                          [
-                              Type(
-                                  Bool,
-                              ),
-                          ],
+              signature: Signature {
+                  args: [
+                      Cluster(
+                          box(
+                              [
+                                  Type(
+                                      Bool,
+                                  ),
+                              ],
+                          ),
                       ),
-                  ),
-                  Cluster(
-                      box(
-                          [
-                              Type(
-                                  Bool,
-                              ),
-                          ],
+                      Cluster(
+                          box(
+                              [
+                                  Type(
+                                      Bool,
+                                  ),
+                              ],
+                          ),
                       ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
                   ),
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

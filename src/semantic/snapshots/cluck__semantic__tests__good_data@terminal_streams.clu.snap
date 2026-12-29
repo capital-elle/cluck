@@ -298,27 +298,31 @@ lib: |-
   lib: [
       (
           "read_text",
-          Proc {
+          Routine {
               name: "read_text",
-              args: [
-                  Stream,
-                  Stream,
-              ],
-              returns: [
-                  String,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "end_of_file",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "not_possible",
-                      types: [
+              signature: Signature {
+                  args: [
+                      Stream,
+                      Stream,
+                  ],
+                  outputs: Returns(
+                      [
                           String,
                       ],
-                  },
-              ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "end_of_file",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "not_possible",
+                          types: [
+                              String,
+                          ],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),

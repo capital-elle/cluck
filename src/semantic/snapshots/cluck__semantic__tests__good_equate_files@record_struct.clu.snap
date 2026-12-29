@@ -187,59 +187,67 @@ res: |-
   lib: [
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [
-                  Record(
-                      {
-                          inner: Struct(
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              inner: Struct(
+                                  {
+                                      age: Int,
+                                      name: String,
+                                  },
+                              ),
+                              title: Int,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Record(
                               {
-                                  age: Int,
-                                  name: String,
+                                  inner: Struct(
+                                      {
+                                          age: Int,
+                                          name: String,
+                                      },
+                                  ),
+                                  title: Int,
                               },
                           ),
-                          title: Int,
-                      },
+                      ],
                   ),
-              ],
-              returns: [
-                  Record(
-                      {
-                          inner: Struct(
-                              {
-                                  age: Int,
-                                  name: String,
-                              },
-                          ),
-                          title: Int,
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "swap_point",
-          Proc {
+          Routine {
               name: "swap_point",
-              args: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

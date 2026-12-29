@@ -1548,81 +1548,89 @@ lib: |-
   lib: [
       (
           "make_point",
-          Proc {
+          Routine {
               name: "make_point",
-              args: [],
-              returns: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "update",
-          Proc {
+          Routine {
               name: "update",
-              args: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
-                  ),
-                  Array(
+              signature: Signature {
+                  args: [
                       Record(
                           {
                               x: Int,
                               y: Int,
                           },
                       ),
-                  ),
-                  Record(
-                      {
-                          flag: Bool,
-                          inner: Struct(
-                              {
-                                  pt: Record(
-                                      {
-                                          x: Int,
-                                          y: Int,
-                                      },
-                                  ),
-                                  xs: Array(
-                                      Int,
-                                  ),
-                              },
-                          ),
-                          pt: Record(
+                      Array(
+                          Record(
                               {
                                   x: Int,
                                   y: Int,
                               },
                           ),
-                          set_x: String,
-                      },
+                      ),
+                      Record(
+                          {
+                              flag: Bool,
+                              inner: Struct(
+                                  {
+                                      pt: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      xs: Array(
+                                          Int,
+                                      ),
+                                  },
+                              ),
+                              pt: Record(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                              set_x: String,
+                          },
+                      ),
+                      Struct(
+                          {
+                              pt: Record(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                              xs: Array(
+                                  Int,
+                              ),
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [],
                   ),
-                  Struct(
-                      {
-                          pt: Record(
-                              {
-                                  x: Int,
-                                  y: Int,
-                              },
-                          ),
-                          xs: Array(
-                              Int,
-                          ),
-                      },
-                  ),
-              ],
-              returns: [],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

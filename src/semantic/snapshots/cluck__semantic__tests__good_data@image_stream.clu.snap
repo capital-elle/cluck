@@ -121,14 +121,18 @@ lib: |-
   lib: [
       (
           "save",
-          Proc {
+          Routine {
               name: "save",
-              args: [
-                  FileName,
-                  Int,
-              ],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      FileName,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

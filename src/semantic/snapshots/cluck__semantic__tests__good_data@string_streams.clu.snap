@@ -148,11 +148,15 @@ lib: |-
   lib: [
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

@@ -285,33 +285,37 @@ lib: |-
   lib: [
       (
           "signaller",
-          Proc {
+          Routine {
               name: "signaller",
-              args: [
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "negative",
-                      types: [
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
                           Int,
                       ],
-                  },
-                  ExceptionSpec {
-                      name: "pair",
-                      types: [
-                          Bool,
-                          String,
-                      ],
-                  },
-                  ExceptionSpec {
-                      name: "zero",
-                      types: [],
-                  },
-              ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "negative",
+                          types: [
+                              Int,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "pair",
+                          types: [
+                              Bool,
+                              String,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "zero",
+                          types: [],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),

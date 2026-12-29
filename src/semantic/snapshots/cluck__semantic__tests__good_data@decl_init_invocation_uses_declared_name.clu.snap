@@ -385,52 +385,68 @@ lib: |-
   lib: [
       (
           "divmod",
-          Proc {
+          Routine {
               name: "divmod",
-              args: [
-                  Int,
-                  Int,
-              ],
-              returns: [
-                  Int,
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "pair",
-          Proc {
+          Routine {
               name: "pair",
-              args: [
-                  Bool,
-              ],
-              returns: [
-                  Bool,
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Bool,
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "skipped",
-          Proc {
+          Routine {
               name: "skipped",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

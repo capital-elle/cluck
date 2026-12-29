@@ -344,18 +344,22 @@ lib: |-
   lib: [
       (
           "run",
-          Proc {
+          Routine {
               name: "run",
-              args: [
-                  Array(
-                      String,
+              signature: Signature {
+                  args: [
+                      Array(
+                          String,
+                      ),
+                      Sequence(
+                          Bool,
+                      ),
+                  ],
+                  outputs: Returns(
+                      [],
                   ),
-                  Sequence(
-                      Bool,
-                  ),
-              ],
-              returns: [],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
