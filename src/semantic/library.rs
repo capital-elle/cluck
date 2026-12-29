@@ -69,10 +69,6 @@ pub struct ClusterRoutine {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum LibraryError {
-    /// The name is bound, but not to the kind of abstraction the caller expected.
-    WrongAbstraction(String),
-    /// No abstraction is bound to this name.
-    NotFound(String),
     DuplicateName(String),
     /// An equate file was added after a procedure, whose signature might have resolved a name
     /// differently without it.
@@ -85,10 +81,6 @@ pub enum LibraryError {
 impl fmt::Display for LibraryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            LibraryError::WrongAbstraction(name) => {
-                write!(f, "'{name}' is not the kind of abstraction expected here")
-            }
-            LibraryError::NotFound(name) => write!(f, "no abstraction named '{name}'"),
             LibraryError::DuplicateName(name) => {
                 write!(f, "duplicate abstraction name '{name}'")
             }
@@ -333,42 +325,6 @@ impl Library {
             || RUNTIME_PROCS
                 .get(name)
                 .is_some_and(|p| p.policy == ShadowPolicy::Reserved)
-    }
-
-    /// Look up a proc by name.
-    pub fn get_proc(&self, name: &str) -> Result<&Abstraction, LibraryError> {
-        match self.resolve(name).map(|(abstraction, _)| abstraction) {
-            Some(
-                proc @ Abstraction::Routine {
-                    signature:
-                        Signature {
-                            outputs: Outputs::Returns(_),
-                            ..
-                        },
-                    ..
-                },
-            ) => Ok(proc),
-            Some(_) => Err(LibraryError::WrongAbstraction(name.to_owned())),
-            None => Err(LibraryError::NotFound(name.to_owned())),
-        }
-    }
-
-    /// Look up an iterator by name.
-    pub fn get_iter(&self, name: &str) -> Result<&Abstraction, LibraryError> {
-        match self.resolve(name).map(|(abstraction, _)| abstraction) {
-            Some(
-                iter @ Abstraction::Routine {
-                    signature:
-                        Signature {
-                            outputs: Outputs::Yields(_),
-                            ..
-                        },
-                    ..
-                },
-            ) => Ok(iter),
-            Some(_) => Err(LibraryError::WrongAbstraction(name.to_owned())),
-            None => Err(LibraryError::NotFound(name.to_owned())),
-        }
     }
 
     /// Look up the routines of a cluster by the cluster's name.
@@ -809,8 +765,8 @@ mod tests {
         );
         assert_eq!(library, before);
         assert_eq!(
-            library.get_proc("duplicate"),
-            Err(LibraryError::NotFound("duplicate".to_owned()))
+            library.definition("duplicate", super::LinkTarget::Compiled),
+            None
         );
     }
 
@@ -891,8 +847,8 @@ mod tests {
         library.process_module("module", &module).unwrap();
 
         assert_eq!(
-            library.get_proc("proc"),
-            Ok(&Abstraction::Routine {
+            library.definition("proc", super::LinkTarget::Compiled),
+            Some(&Abstraction::Routine {
                 name: "proc".to_owned(),
                 signature: Signature {
                     args: vec![TypeSpec::Int, TypeSpec::Int],
@@ -1048,8 +1004,8 @@ mod tests {
         library.process_module("module", &module).unwrap();
 
         assert_eq!(
-            library.get_iter("count"),
-            Ok(&Abstraction::Routine {
+            library.definition("count", super::LinkTarget::Compiled),
+            Some(&Abstraction::Routine {
                 name: "count".to_owned(),
                 signature: Signature {
                     args: vec![TypeSpec::Int],
@@ -1061,14 +1017,6 @@ mod tests {
                 },
                 convention: Convention::Native,
             })
-        );
-        assert_eq!(
-            library.get_proc("count"),
-            Err(LibraryError::WrongAbstraction("count".to_owned()))
-        );
-        assert_eq!(
-            library.get_iter("bag"),
-            Err(LibraryError::WrongAbstraction("bag".to_owned()))
         );
         let bag_type = TypeSpec::Cluster(Arc::new("bag".to_owned().into()));
         let routine = &library.cluster("bag").unwrap()["elements"];
