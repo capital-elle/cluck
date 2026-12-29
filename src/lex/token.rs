@@ -473,7 +473,7 @@ pub enum Token {
     Identifier(String),
 
     // Numbers
-    #[regex(r"\d+", |lex| lex.slice().parse::<i64>().map_err(|_| LexicalError::InvalidToken))]
+    #[regex(r"[0-9]+", |lex| lex.slice().parse::<i64>().map_err(|_| LexicalError::IntegerLiteralOutOfRange))]
     IntegerLiteral(i64),
     #[regex(
         r"[0-9]+\.[0-9]*(?:[eE][-+]?[0-9]+)?|\.[0-9]+(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+",

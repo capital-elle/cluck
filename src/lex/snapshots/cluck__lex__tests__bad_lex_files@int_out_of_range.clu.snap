@@ -1,0 +1,10 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/bad/int_out_of_range.clu
+---
+src: |
+  start_up = proc()
+    x: int := 9223372036854775808
+  end start_up
+err: IntegerLiteralOutOfRange

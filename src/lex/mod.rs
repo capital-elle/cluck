@@ -23,6 +23,7 @@ pub enum LexicalError {
     MissingRealSeparator,
     MissingSeparatorBeforeReal,
     InvalidCommentCharacter,
+    IntegerLiteralOutOfRange,
     #[default]
     InvalidToken,
 }
@@ -49,6 +50,7 @@ impl fmt::Display for LexicalError {
                     "comments may contain only printing ASCII characters and horizontal tabs"
                 )
             }
+            LexicalError::IntegerLiteralOutOfRange => write!(f, "integer literal out of range"),
             LexicalError::InvalidToken => write!(f, "invalid token"),
         }
     }
@@ -255,6 +257,30 @@ mod tests {
             ))
         );
         assert_eq!(tokens.next(), Some(Ok(Token::Identifier("y".into()))));
+    }
+
+    #[test]
+    fn integer_literal_must_fit_in_an_int() {
+        assert_eq!(
+            lex_src_or_die("9223372036854775807"),
+            vec![Token::IntegerLiteral(i64::MAX)]
+        );
+
+        let src = "x := 9223372036854775808";
+        let (result, range) = lex_src(src).spanned().nth(2).unwrap();
+        assert_eq!(range, 5..src.len());
+        assert_eq!(
+            result
+                .unwrap_err()
+                .at(SourceSpan::from_byte_range(src, range))
+                .to_string(),
+            "integer literal out of range at line 1, columns 6-25"
+        );
+
+        assert_eq!(
+            lex_src("\u{0663}").next(),
+            Some(Err(LexicalError::InvalidToken))
+        );
     }
 
     #[test]
