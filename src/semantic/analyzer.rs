@@ -845,38 +845,24 @@ impl<'lib> Analyzer<'lib> {
                 continue;
             }
             let undefined = || SemanticError::UndefinedSymbol(callee.abstraction.clone());
-            let prototype = match &callee.operation {
-                None => {
-                    let name = &callee.abstraction;
-                    let Some(Abstraction::Routine { signature, .. }) =
-                        self.lib.definition(name, callee.target)
-                    else {
-                        return Err(undefined());
-                    };
-                    let signature = signature.clone();
-                    Prototype {
-                        target: callee.target,
-                        name: callee.key(),
-                        args: signature.args,
-                        outputs: signature.outputs,
-                        signals: signature.signals,
-                    }
-                }
+            let (target, signature) = match &callee.operation {
+                None => match self.lib.definition(&callee.abstraction, callee.target) {
+                    Some(Abstraction::Routine { signature, .. }) => (callee.target, signature),
+                    _ => return Err(undefined()),
+                },
                 Some(operation) => {
                     let routine = self
                         .lib
                         .cluster(&callee.abstraction)
                         .and_then(|routines| routines.get(operation))
                         .ok_or_else(undefined)?;
-                    let signature = routine.signature.clone();
-                    Prototype {
-                        target: LinkTarget::Compiled,
-                        name: callee.key(),
-                        args: signature.args,
-                        outputs: signature.outputs,
-                        signals: signature.signals,
-                    }
+                    (LinkTarget::Compiled, &routine.signature)
                 }
+            };
+            let prototype = Prototype {
+                name: callee.key(),
+                target,
+                signature: signature.clone(),
             };
             protos.push(prototype);
         }

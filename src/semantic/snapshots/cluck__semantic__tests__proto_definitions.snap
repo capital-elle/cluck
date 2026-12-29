@@ -71,13 +71,15 @@ res: |-
           Prototype {
               name: "my_fun",
               target: Compiled,
-              args: [],
-              outputs: Returns(
-                  [
-                      Int,
-                  ],
-              ),
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
           },
       ],
   }

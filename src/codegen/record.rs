@@ -862,9 +862,11 @@ mod tests {
                 vec![Prototype {
                     target: crate::semantic::sem_tree::LinkTarget::Compiled,
                     name: "make_small".to_owned(),
-                    args: vec![],
-                    outputs: crate::semantic::analyzer::Outputs::Returns(vec![small.clone()]),
-                    signals: vec![],
+                    signature: crate::semantic::analyzer::Signature {
+                        args: vec![],
+                        outputs: crate::semantic::analyzer::Outputs::Returns(vec![small.clone()]),
+                        signals: vec![],
+                    },
                 }],
             ),
             // Forged `TypedExpression.typ` claiming `large` on a `small` field constructor.

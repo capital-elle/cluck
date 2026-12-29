@@ -112,15 +112,17 @@ res: |-
           Prototype {
               name: "counter$double",
               target: Compiled,
-              args: [
-                  Int,
-              ],
-              outputs: Returns(
-                  [
+              signature: Signature {
+                  args: [
                       Int,
                   ],
-              ),
-              signals: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
           },
       ],
   }

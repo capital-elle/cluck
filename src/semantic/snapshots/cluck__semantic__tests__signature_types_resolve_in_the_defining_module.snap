@@ -99,19 +99,21 @@ res: |-
           Prototype {
               name: "same",
               target: Compiled,
-              args: [
-                  Array(
-                      Int,
-                  ),
-              ],
-              outputs: Returns(
-                  [
+              signature: Signature {
+                  args: [
                       Array(
                           Int,
                       ),
                   ],
-              ),
-              signals: [],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Int,
+                          ),
+                      ],
+                  ),
+                  signals: [],
+              },
           },
       ],
   }

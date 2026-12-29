@@ -255,13 +255,15 @@ res: |-
               target: Runtime(
                   "CLU_RT_now_utc",
               ),
-              args: [],
-              outputs: Returns(
-                  [
-                      Date,
-                  ],
-              ),
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Date,
+                      ],
+                  ),
+                  signals: [],
+              },
           },
       ],
   }

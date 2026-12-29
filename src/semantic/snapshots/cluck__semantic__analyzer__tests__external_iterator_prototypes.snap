@@ -6,69 +6,75 @@ expression: analyzer.process_external_prototypes().unwrap()
     Prototype {
         name: "bag$elements",
         target: Compiled,
-        args: [
-            Cluster(
-                "bag",
-            ),
-        ],
-        outputs: Yields(
-            [
+        signature: Signature {
+            args: [
                 Cluster(
                     "bag",
                 ),
-                Bool,
             ],
-        ),
-        signals: [
-            ExceptionSpec {
-                name: "a",
-                types: [
-                    String,
+            outputs: Yields(
+                [
                     Cluster(
                         "bag",
                     ),
+                    Bool,
                 ],
-            },
-            ExceptionSpec {
-                name: "z",
-                types: [],
-            },
-        ],
+            ),
+            signals: [
+                ExceptionSpec {
+                    name: "a",
+                    types: [
+                        String,
+                        Cluster(
+                            "bag",
+                        ),
+                    ],
+                },
+                ExceptionSpec {
+                    name: "z",
+                    types: [],
+                },
+            ],
+        },
     },
     Prototype {
         name: "pairs",
         target: Compiled,
-        args: [
-            Int,
-        ],
-        outputs: Yields(
-            [
-                String,
+        signature: Signature {
+            args: [
                 Int,
             ],
-        ),
-        signals: [
-            ExceptionSpec {
-                name: "a",
-                types: [
-                    Bool,
+            outputs: Yields(
+                [
                     String,
                     Int,
                 ],
-            },
-            ExceptionSpec {
-                name: "z",
-                types: [],
-            },
-        ],
+            ),
+            signals: [
+                ExceptionSpec {
+                    name: "a",
+                    types: [
+                        Bool,
+                        String,
+                        Int,
+                    ],
+                },
+                ExceptionSpec {
+                    name: "z",
+                    types: [],
+                },
+            ],
+        },
     },
     Prototype {
         name: "tick",
         target: Compiled,
-        args: [],
-        outputs: Yields(
-            [],
-        ),
-        signals: [],
+        signature: Signature {
+            args: [],
+            outputs: Yields(
+                [],
+            ),
+            signals: [],
+        },
     },
 ]

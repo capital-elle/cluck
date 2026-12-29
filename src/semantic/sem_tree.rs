@@ -6,7 +6,7 @@ use std::fmt;
 use std::mem;
 use std::sync::Arc;
 
-use super::analyzer::Outputs;
+use super::analyzer::Signature;
 use super::builtins::ResolvedOp;
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
@@ -35,10 +35,8 @@ pub struct Prototype {
     /// The lookup key from `Callee::key`.
     pub name: String,
     pub target: LinkTarget,
-    pub args: Vec<TypeSpec>,
-    pub outputs: Outputs,
-    /// Sorted by name.
-    pub signals: Vec<ExceptionSpec>,
+    /// The signals are sorted by name.
+    pub signature: Signature,
 }
 
 pub(super) fn check_signal_name<'a>(

@@ -160,74 +160,80 @@ res: |-
               target: Runtime(
                   "CLU_RT_e_form",
               ),
-              args: [
-                  Real,
-                  Int,
-                  Int,
-              ],
-              outputs: Returns(
-                  [
-                      String,
+              signature: Signature {
+                  args: [
+                      Real,
+                      Int,
+                      Int,
                   ],
-              ),
-              signals: [
-                  ExceptionSpec {
-                      name: "illegal_field_width",
-                      types: [],
-                  },
-              ],
+                  outputs: Returns(
+                      [
+                          String,
+                      ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "illegal_field_width",
+                          types: [],
+                      },
+                  ],
+              },
           },
           Prototype {
               name: "CLU_RT_f_form",
               target: Runtime(
                   "CLU_RT_f_form",
               ),
-              args: [
-                  Real,
-                  Int,
-                  Int,
-              ],
-              outputs: Returns(
-                  [
-                      String,
+              signature: Signature {
+                  args: [
+                      Real,
+                      Int,
+                      Int,
                   ],
-              ),
-              signals: [
-                  ExceptionSpec {
-                      name: "illegal_field_width",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "insufficient_field_width",
-                      types: [],
-                  },
-              ],
+                  outputs: Returns(
+                      [
+                          String,
+                      ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "illegal_field_width",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "insufficient_field_width",
+                          types: [],
+                      },
+                  ],
+              },
           },
           Prototype {
               name: "CLU_RT_g_form",
               target: Runtime(
                   "CLU_RT_g_form",
               ),
-              args: [
-                  Real,
-                  Int,
-                  Int,
-              ],
-              outputs: Returns(
-                  [
-                      String,
+              signature: Signature {
+                  args: [
+                      Real,
+                      Int,
+                      Int,
                   ],
-              ),
-              signals: [
-                  ExceptionSpec {
-                      name: "illegal_field_width",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "insufficient_field_width",
-                      types: [],
-                  },
-              ],
+                  outputs: Returns(
+                      [
+                          String,
+                      ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "illegal_field_width",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "insufficient_field_width",
+                          types: [],
+                      },
+                  ],
+              },
           },
       ],
   }

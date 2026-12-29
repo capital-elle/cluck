@@ -129,91 +129,101 @@ res: |-
               target: Runtime(
                   "CLU_RT_delete_file",
               ),
-              args: [
-                  FileName,
-              ],
-              outputs: Returns(
-                  [],
-              ),
-              signals: [
-                  ExceptionSpec {
-                      name: "not_possible",
-                      types: [
-                          String,
-                      ],
-                  },
-              ],
+              signature: Signature {
+                  args: [
+                      FileName,
+                  ],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "not_possible",
+                          types: [
+                              String,
+                          ],
+                      },
+                  ],
+              },
           },
           Prototype {
               name: "CLU_RT_rename_file",
               target: Runtime(
                   "CLU_RT_rename_file",
               ),
-              args: [
-                  FileName,
-                  FileName,
-              ],
-              outputs: Returns(
-                  [],
-              ),
-              signals: [
-                  ExceptionSpec {
-                      name: "not_possible",
-                      types: [
-                          String,
-                      ],
-                  },
-              ],
+              signature: Signature {
+                  args: [
+                      FileName,
+                      FileName,
+                  ],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "not_possible",
+                          types: [
+                              String,
+                          ],
+                      },
+                  ],
+              },
           },
           Prototype {
               name: "CLU_RT_set_working_dir",
               target: Runtime(
                   "CLU_RT_set_working_dir",
               ),
-              args: [
-                  String,
-              ],
-              outputs: Returns(
-                  [],
-              ),
-              signals: [
-                  ExceptionSpec {
-                      name: "bad_format",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "not_possible",
-                      types: [
-                          String,
-                      ],
-                  },
-              ],
+              signature: Signature {
+                  args: [
+                      String,
+                  ],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad_format",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "not_possible",
+                          types: [
+                              String,
+                          ],
+                      },
+                  ],
+              },
           },
           Prototype {
               name: "CLU_RT_user_name",
               target: Runtime(
                   "CLU_RT_user_name",
               ),
-              args: [],
-              outputs: Returns(
-                  [
-                      String,
-                  ],
-              ),
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          String,
+                      ],
+                  ),
+                  signals: [],
+              },
           },
           Prototype {
               name: "CLU_RT_working_dir",
               target: Runtime(
                   "CLU_RT_working_dir",
               ),
-              args: [],
-              outputs: Returns(
-                  [
-                      String,
-                  ],
-              ),
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          String,
+                      ],
+                  ),
+                  signals: [],
+              },
           },
       ],
   }
