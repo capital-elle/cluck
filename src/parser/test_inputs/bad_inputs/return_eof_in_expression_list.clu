@@ -1,0 +1,2 @@
+p = proc()
+return (1, 2

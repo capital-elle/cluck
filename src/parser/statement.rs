@@ -2,7 +2,7 @@
 //! CLU supports.
 
 use crate::error::ResultExt;
-use crate::lex::{Token, TokenStream};
+use crate::lex::{Token, TokenStream, token::TokenKind};
 
 use super::{
     ListDelimiter, ParseError, SyntaxExpectation, ast,
@@ -473,12 +473,17 @@ fn parse_multiple_targets(
 ) -> Result<ast::Statement, ParseError> {
     let mut names = vec![first];
     while ts.eat_if(&Token::Comma) {
-        match ts.advance() {
-            Some(Token::Identifier(name)) => names.push(name.clone()),
-            Some(_) => {
-                return Err(ParseError::ParseFailed(
-                    "Failed to parse statement with identifier".to_owned(),
-                ));
+        match ts.peek() {
+            Some(Token::Identifier(name)) => {
+                names.push(name.clone());
+                ts.advance();
+            }
+            Some(got) => {
+                return Err(ParseError::UnexpectedToken {
+                    got: got.clone(),
+                    want: TokenKind::Identifier,
+                }
+                .at(ts.current_span()));
             }
             None => return Err(ParseError::UnexpectedEOF),
         }

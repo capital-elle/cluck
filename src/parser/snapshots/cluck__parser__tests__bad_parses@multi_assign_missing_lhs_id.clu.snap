@@ -8,4 +8,4 @@ src: |
     a, := b
   end start_up
 err: |
-  parse failed: Failed to parse statement with identifier at line 2, columns 3-4
+  unexpected token :=, expected identifier at line 2, columns 6-8
