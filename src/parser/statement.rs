@@ -65,6 +65,9 @@ pub(super) fn parse_basic_statement(
 
 /// Parse a statement's contents without span tracking.
 fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
+    if super::definition_header(ts) {
+        return Ok(None);
+    }
     let Some(next) = ts.peek() else {
         return Ok(None);
     };

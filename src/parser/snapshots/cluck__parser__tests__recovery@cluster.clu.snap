@@ -1,0 +1,29 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/cluster.clu
+---
+src: |
+  stack cluster is create
+      rep = int
+      create = proc () end create
+  end stack
+
+  bag = cluster is add, items, size
+      rep = int
+      add = proc ()
+          x: int := *
+          if true then x := 1 end
+          bag$size()
+      end add
+      items = iter () yields (int)
+          yield (1 + )
+      end items
+      size = proc () end size
+  end bag
+  after = proc () end wrong
+err: |
+  unexpected token cluster, expected = at line 1, columns 7-14
+  unexpected token *, expected expression at line 9, columns 19-20
+  unexpected token ), expected expression at line 14, columns 20-21
+  mismatched name at 'end': expected 'after', got 'wrong' at line 18, columns 21-26

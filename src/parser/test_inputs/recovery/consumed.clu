@@ -1,0 +1,8 @@
+p = proc ()
+    x: int := q = proc ()
+    y: int := )
+end q
+r = iter ()
+s = proc ()
+    if true return end
+end s

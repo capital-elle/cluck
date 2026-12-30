@@ -1,0 +1,25 @@
+box = cluster is box
+    rep = int
+    box = proc () returns (cvt)
+        return (1 + )
+    end box
+    bad = cluster () end bad
+end box
+
+same = proc () end
+same = proc ()
+    x: int := *
+end same
+
+pair = cluster is pair
+    rep = int
+    pair = proc ()
+        x: int := )
+end pair
+)
+later = proc () end later
+
+item = cluster is item
+    rep = int
+    item = cluster () end item
+end item
