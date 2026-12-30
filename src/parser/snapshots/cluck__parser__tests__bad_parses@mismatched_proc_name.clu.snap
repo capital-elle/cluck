@@ -7,4 +7,4 @@ src: |-
   my_func = proc()
   end your_func
 err: |
-  mismatched name at 'end': expected 'my_func', got 'your_func'
+  mismatched name at 'end': expected 'my_func', got 'your_func' at line 2, columns 5-14

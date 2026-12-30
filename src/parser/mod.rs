@@ -174,11 +174,9 @@ impl ListDelimiter {
     }
 }
 
-/// Consume the next token and report that it isn't what `want` describes, at the token's own
-/// location rather than at the start of the enclosing construct.
-fn unexpected_syntax(ts: &mut TokenStream, want: SyntaxExpectation) -> ParseError {
+fn unexpected_syntax(ts: &TokenStream, want: SyntaxExpectation) -> ParseError {
     let span = ts.current_span();
-    match ts.advance() {
+    match ts.peek() {
         Some(got) => ParseError::UnexpectedSyntax {
             got: got.clone(),
             want,
@@ -248,9 +246,10 @@ fn parse_parenthesized_list<T>(
 #[cfg(test)]
 mod tests {
     use crate::assert_pretty_snapshot;
+    use crate::lex::Token;
     use crate::parser::ast;
     use crate::testing::utils::{
-        diagnostic, for_each_fixture, for_each_fixture_with_extension, parse_str,
+        diagnostic, for_each_fixture, for_each_fixture_with_extension, parse_str, spanned_stream,
         try_parse_equate_file_str, try_parse_located_equate_file_str, try_parse_located_str,
         try_parse_str,
     };
@@ -267,6 +266,21 @@ mod tests {
     struct TestGoodData {
         pub src: String,
         pub res: String,
+    }
+
+    #[test]
+    fn parse_errors_leave_the_rejected_token_in_place() {
+        for (source, rejected) in [
+            ("p = proc() if true return end end p", Token::Return),
+            ("p = proc(x int)", Token::Int),
+            ("p = proc(x: array[])", Token::RBracket),
+            ("p = proc() end 42", Token::IntegerLiteral(42)),
+            ("p = proc() end q;", Token::Identifier("q".into())),
+        ] {
+            let mut stream = spanned_stream(source);
+            assert!(super::parse_module(&mut stream).is_err(), "{source}");
+            assert_eq!(stream.peek(), Some(&rejected), "{source}");
+        }
     }
 
     #[test]

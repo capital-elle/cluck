@@ -36,9 +36,13 @@ pub(super) fn is_type_keyword(token: &Token) -> bool {
 pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
     let span = ts.current_span();
     let tok = ts
-        .advance()
+        .peek()
         .ok_or_else(|| ParseError::UnexpectedEOF.at(span))?
         .clone();
+    if !is_type_keyword(&tok) && !matches!(tok, Token::Identifier(_)) {
+        return Err(ParseError::ExpectedTypeSpecifier { got: tok }.at(span));
+    }
+    ts.advance();
     let result = match tok {
         Token::Int => Ok(TypeSpec::Int),
         Token::Real => Ok(TypeSpec::Real),
@@ -84,7 +88,7 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
         Token::Identifier(name) => Ok(TypeSpec::Named(name)),
         Token::Rep => Ok(TypeSpec::Rep),
         Token::Cvt => Ok(TypeSpec::Cvt),
-        _ => Err(ParseError::ExpectedTypeSpecifier { got: tok }),
+        _ => unreachable!("checked for a type keyword or identifier above"),
     };
     result.at(span)
 }

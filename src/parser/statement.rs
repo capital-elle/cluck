@@ -11,6 +11,7 @@ use super::{
     expression::{parse_expression, try_parse_primary},
     parse_comma_list, parse_parenthesized_list,
     typespec::{parse_decl, parse_identifier, parse_typespec},
+    unexpected_syntax,
 };
 
 /// Parse a single statement from the token stream, returning `None` at end of block.
@@ -506,13 +507,7 @@ fn parse_multiple_targets(
             ts.advance();
             parse_multi_assign(ts, names)
         }
-        // Leave the offending token unconsumed (unlike `unexpected_syntax`) to preserve cursor
-        // position on separator errors.
-        Some(got) => Err(ParseError::UnexpectedSyntax {
-            got: got.clone(),
-            want: SyntaxExpectation::ColonOrAssign,
-        }
-        .at(ts.current_span())),
+        Some(_) => Err(unexpected_syntax(ts, SyntaxExpectation::ColonOrAssign)),
     }
 }
 

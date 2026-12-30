@@ -11,4 +11,4 @@ src: |
       end create
   end sack
 err: |
-  mismatched name at 'end': expected 'bag', got 'sack'
+  mismatched name at 'end': expected 'bag', got 'sack' at line 6, columns 5-9

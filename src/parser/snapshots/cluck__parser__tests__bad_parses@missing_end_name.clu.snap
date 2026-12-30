@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/missing_end_name.clu
+---
+src: |
+  p = proc()
+  end
+err: |
+  unexpected end of file at line 2, columns 4-4

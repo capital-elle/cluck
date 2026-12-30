@@ -277,22 +277,16 @@ fn parse_routine_parts(
 /// Parse `end name [;]`, where `name` must match the name the definition was opened with.
 fn parse_end_name(ts: &mut TokenStream, name: &str) -> Result<(), ParseError> {
     ts.expect_next(&Token::End)?;
-    match ts.advance().cloned() {
-        Some(Token::Identifier(end_name)) if end_name == name => {}
-        Some(Token::Identifier(got)) => {
-            return Err(ParseError::EndNameMismatch {
-                expected: name.to_owned(),
-                got,
-            });
+    if let Some(Token::Identifier(got)) = ts.peek()
+        && got != name
+    {
+        return Err(ParseError::EndNameMismatch {
+            expected: name.to_owned(),
+            got: got.clone(),
         }
-        Some(got) => {
-            return Err(ParseError::UnexpectedToken {
-                got,
-                want: TokenKind::Identifier,
-            });
-        }
-        None => return Err(ParseError::UnexpectedEOF),
+        .at(ts.current_span()));
     }
+    parse_identifier(ts)?;
     ts.skip_semi();
     Ok(())
 }
