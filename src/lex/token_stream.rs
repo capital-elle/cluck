@@ -109,16 +109,16 @@ impl TokenStream {
         self.tokens.len() - self.pos
     }
 
-    /// Consume the next token in the stream, returning OK(Token) if it matches
-    /// the expected token, and Err(Token) if it does not.
+    /// Consume the next token only if it matches the expected token.
     pub fn expect_next(&mut self, want: &Token) -> Result<Token, TokenError> {
         let span = self.current_span();
         let got = self
-            .advance()
+            .peek()
             .ok_or(TokenError::UnexpectedEOF { span })?
             .clone();
 
         if got == *want {
+            self.advance();
             Ok(got)
         } else {
             Err(TokenError::UnexpectedToken {
@@ -139,15 +139,15 @@ impl TokenStream {
         }
     }
 
-    /// Consume the next token in the stream, returning `Ok(Token)` if its discriminant
-    /// matches the expected one, and Err(Token) if it does not.
+    /// Consume the next token only if it has the expected kind.
     pub fn expect_next_type(&mut self, want: TokenKind) -> Result<Token, TokenError> {
         let span = self.current_span();
         let got = self
-            .advance()
+            .peek()
             .ok_or(TokenError::UnexpectedEOF { span })?
             .clone();
         if got.kind() == want {
+            self.advance();
             Ok(got)
         } else {
             Err(TokenError::UnexpectedToken { got, want, span })
@@ -288,6 +288,7 @@ mod tests {
 
         let want = Token::Identifier("baz".to_owned());
         assert!(stream.expect_next(&want).is_err());
+        assert_eq!(stream.peek(), Some(&Token::Identifier("bar".to_owned())));
     }
     #[test]
     fn test_expect_next_type() {
@@ -300,6 +301,7 @@ mod tests {
 
         let want = TokenKind::Proc;
         assert!(stream.expect_next_type(want).is_err());
+        assert_eq!(stream.peek(), Some(&Token::Identifier("bar".to_owned())));
     }
 
     #[test]
