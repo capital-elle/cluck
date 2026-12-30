@@ -55,3 +55,8 @@ end start_up
 
 The two compile-time limits do not apply to this run-time construction. The program still
 needs enough memory to hold the sequence.
+
+## Errors reported per file
+
+Cluck stops parsing a file after 20 syntax errors and prints a notice that there may be more.
+The limit applies to each file independently. There is no limit across files.
