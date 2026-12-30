@@ -33,25 +33,27 @@ pub fn spanned_stream(source: &str) -> TokenStream {
 }
 
 /// Parse a source string into a module AST, returning the result or parse error.
-pub fn try_parse_str(src: &str) -> Result<ast::Module, ParseError> {
+pub fn try_parse_str(src: &str) -> Result<ast::Module, Vec<ParseError>> {
     let tokens = crate::lex::token::lex_src_or_die(src);
     parser::parse_module(&mut crate::lex::TokenStream::new(tokens))
 }
 
 /// Parse the source of an equate file, returning its equates or the parse error.
-pub fn try_parse_equate_file_str(src: &str) -> Result<Vec<ast::SpannedEquate>, ParseError> {
+pub fn try_parse_equate_file_str(src: &str) -> Result<Vec<ast::SpannedEquate>, Vec<ParseError>> {
     let tokens = crate::lex::token::lex_src_or_die(src);
     parser::parse_equate_file(&mut crate::lex::TokenStream::new(tokens))
 }
 
 /// Parse a source string with each token's span, as the compiler does, so an error says where it
 /// is. This costs more than [`try_parse_str`] for large sources.
-pub fn try_parse_located_str(src: &str) -> Result<ast::Module, ParseError> {
+pub fn try_parse_located_str(src: &str) -> Result<ast::Module, Vec<ParseError>> {
     parser::parse_module(&mut spanned_stream(src))
 }
 
 /// Parse an equate file with each token's span, like [`try_parse_located_str`].
-pub fn try_parse_located_equate_file_str(src: &str) -> Result<Vec<ast::SpannedEquate>, ParseError> {
+pub fn try_parse_located_equate_file_str(
+    src: &str,
+) -> Result<Vec<ast::SpannedEquate>, Vec<ParseError>> {
     parser::parse_equate_file(&mut spanned_stream(src))
 }
 

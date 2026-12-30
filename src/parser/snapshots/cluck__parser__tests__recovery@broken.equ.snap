@@ -1,0 +1,35 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/broken.equ
+---
+src: |
+  a = * (inner = +)
+  b = ;
+  c = 3
+  d = proc ()
+      x: int := 1;
+      y: int := 2;
+  end d
+  e = )
+  f = array[g = proc () end g
+  h = ;
+  s = {t | t has eq: *; u = int; v = 3}
+  last = ;
+  box = cluster is box
+      rep = int
+      box = proc () end box
+      bad = cluster () end bad
+  end box
+  bad = ;
+err: |
+  unexpected token *, expected expression at line 1, columns 5-6
+  unexpected token ;, expected expression at line 2, columns 5-6
+  module 'd' cannot be defined in an equate file at line 4, columns 1-2
+  unexpected token ), expected expression at line 8, columns 5-6
+  unexpected token =, expected ] at line 9, columns 13-14
+  unexpected token ;, expected expression at line 10, columns 5-6
+  unexpected token *, expected type specifier at line 11, columns 20-21
+  unexpected token ;, expected expression at line 12, columns 8-9
+  module 'box' cannot be defined in an equate file at line 13, columns 1-4
+  unexpected token ;, expected expression at line 18, columns 7-8

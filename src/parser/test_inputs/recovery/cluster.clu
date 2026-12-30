@@ -1,0 +1,18 @@
+stack cluster is create
+    rep = int
+    create = proc () end create
+end stack
+
+bag = cluster is add, items, size
+    rep = int
+    add = proc ()
+        x: int := *
+        if true then x := 1 end
+        bag$size()
+    end add
+    items = iter () yields (int)
+        yield (1 + )
+    end items
+    size = proc () end size
+end bag
+after = proc () end wrong

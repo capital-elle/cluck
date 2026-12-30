@@ -13,19 +13,7 @@ pub(super) fn parse_equate_list(
 ) -> Result<Vec<ast::SpannedEquate>, ParseError> {
     let mut equates = vec![];
     while let [Token::Identifier(name), Token::Equals] = ts.peek_n(2) {
-        equates.push(parse_equate(ts, name.clone())?);
-    }
-    Ok(equates)
-}
-
-/// Parse equates up to the next module or routine header, such as `name = proc`. This is the
-/// equate list at the start of a module, and the lists before and after a cluster's `rep`.
-pub(super) fn parse_module_equate_list(
-    ts: &mut TokenStream,
-) -> Result<Vec<ast::SpannedEquate>, ParseError> {
-    let mut equates = vec![];
-    while let [Token::Identifier(name), Token::Equals] = ts.peek_n(2) {
-        if let [_, _, Token::Proc | Token::Iter | Token::Cluster] = ts.peek_n(3) {
+        if super::definition_header(ts) {
             break;
         }
         equates.push(parse_equate(ts, name.clone())?);
@@ -34,20 +22,85 @@ pub(super) fn parse_module_equate_list(
 }
 
 /// Parse an equate file, which is an `<equate-list>` running to the end of the file.
-pub fn parse_equate_file(ts: &mut TokenStream) -> Result<Vec<ast::SpannedEquate>, ParseError> {
-    let equates = parse_module_equate_list(ts)?;
-    let span = ts.current_span();
-    // The module equate list stops only at a module header or a token that can't start an
-    // equate.
-    let error = match ts.peek_n(2) {
-        [] => return Ok(equates),
-        [Token::Identifier(name), Token::Equals] => ParseError::ModuleInEquateFile(name.clone()),
-        [got, ..] => ParseError::UnexpectedSyntax {
-            got: got.clone(),
-            want: SyntaxExpectation::Equate,
-        },
-    };
-    Err(error.at(span))
+pub fn parse_equate_file(ts: &mut TokenStream) -> Result<Vec<ast::SpannedEquate>, Vec<ParseError>> {
+    let mut parser = super::Parser::new(ts);
+    let mut equates = vec![];
+    while !parser.ts.is_empty() && !parser.at_limit() {
+        let ts = &mut *parser.ts;
+        let start = ts.position();
+        let error = match ts.peek_n(2) {
+            [Token::Identifier(name), Token::Equals] if super::definition_header(ts) => {
+                ParseError::ModuleInEquateFile(name.clone()).at(ts.current_span())
+            }
+            [Token::Identifier(name), Token::Equals] => match parse_equate(ts, name.clone()) {
+                Ok(equate) => {
+                    equates.push(equate);
+                    continue;
+                }
+                Err(error) => error,
+            },
+            _ => super::unexpected_syntax(ts, SyntaxExpectation::Equate),
+        };
+        parser.record(error);
+        if !parser.at_limit() {
+            resume_equates(parser.ts, start);
+        }
+    }
+    parser.finish(equates)
+}
+
+fn resume_equates(ts: &mut TokenStream, start: usize) {
+    ts.rewind(start);
+    // A misplaced definition can contain both semicolons and local equates.
+    // If its closer is missing, fall back to normal equate recovery.
+    if let [Token::Identifier(name), _, kind] = ts.peek_n(3)
+        && super::definition_header(ts)
+    {
+        let name = name.clone();
+        let cluster = *kind == Token::Cluster;
+        let mut same_name_routine = false;
+        ts.advance();
+        while !ts.is_empty() {
+            if super::closes_definition(ts.peek_n(3), &name) {
+                if !same_name_routine || !super::module::later_cluster_end(ts, &name) {
+                    ts.advance();
+                    ts.advance();
+                    ts.skip_semi();
+                    return;
+                }
+                same_name_routine = false;
+            }
+            if super::definition_header(ts) {
+                if !cluster || super::module::starts_next_cluster(ts.peek_n(4)) {
+                    break;
+                }
+                same_name_routine =
+                    matches!(ts.peek(), Some(Token::Identifier(routine)) if routine == &name);
+            }
+            ts.advance();
+        }
+        ts.rewind(start);
+    }
+    let mut depth = 0usize;
+    while let Some(token) = ts.peek() {
+        match token {
+            Token::Semicolon if depth == 0 => {
+                ts.advance();
+                break;
+            }
+            Token::Identifier(_)
+                if ts.position() > start
+                    && (super::definition_header(ts)
+                        || (depth == 0 && matches!(ts.peek_n(2), [_, Token::Equals]))) =>
+            {
+                break;
+            }
+            Token::LParen | Token::LBracket | Token::LBrace => depth += 1,
+            Token::RParen | Token::RBracket | Token::RBrace => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        ts.advance();
+    }
 }
 
 fn parse_equate(ts: &mut TokenStream, name: String) -> Result<ast::SpannedEquate, ParseError> {

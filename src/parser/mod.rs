@@ -15,6 +15,84 @@ use crate::lex::{SourceSpan, Token, TokenStream, token::TokenKind};
 pub use equate::parse_equate_file;
 pub use module::parse_module;
 
+pub const MAX_ERRORS_PER_FILE: usize = 20;
+
+struct Parser<'a> {
+    ts: &'a mut TokenStream,
+    errors: Vec<ParseError>,
+    furthest_error_pos: Option<usize>,
+}
+
+impl<'a> Parser<'a> {
+    fn new(ts: &'a mut TokenStream) -> Self {
+        Self {
+            ts,
+            errors: Vec::new(),
+            furthest_error_pos: None,
+        }
+    }
+
+    fn at_limit(&self) -> bool {
+        self.errors.len() == MAX_ERRORS_PER_FILE
+    }
+
+    fn record(&mut self, error: ParseError) {
+        // A speculative parse can rewind the cursor before returning its error.
+        // Use byte offsets for spanned input and token indices otherwise.
+        let pos = match &error {
+            ParseError::Located { span, .. } => span.start.offset,
+            _ => self
+                .ts
+                .current_span()
+                .map_or(self.ts.attempted_position(), |span| span.start.offset),
+        };
+        if self.furthest_error_pos.is_none_or(|prev| pos > prev) {
+            self.errors.push(error);
+            self.furthest_error_pos = Some(pos);
+        }
+    }
+
+    fn finish<T>(self, value: T) -> Result<T, Vec<ParseError>> {
+        if self.errors.is_empty() {
+            Ok(value)
+        } else {
+            Err(self.errors)
+        }
+    }
+}
+
+// A bare block end can be followed by a statement starting with this name.
+fn closes_definition(tokens: &[Token], name: &str) -> bool {
+    matches!(tokens, [Token::End, Token::Identifier(got), ..] if got == name)
+        && !matches!(
+            tokens,
+            [
+                _,
+                _,
+                Token::Colon
+                    | Token::Comma
+                    | Token::Assign
+                    | Token::LParen
+                    | Token::LBracket
+                    | Token::Dot
+                    | Token::Dollar
+                    | Token::Equals,
+                ..
+            ]
+        )
+}
+
+fn definition_header(ts: &TokenStream) -> bool {
+    matches!(
+        ts.peek_n(3),
+        [
+            Token::Identifier(_),
+            Token::Equals,
+            Token::Proc | Token::Iter | Token::Cluster
+        ]
+    )
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyntaxExpectation {
     ColonOrAssign,
@@ -271,14 +349,17 @@ mod tests {
     #[test]
     fn parse_errors_leave_the_rejected_token_in_place() {
         for (source, rejected) in [
-            ("p = proc() if true return end end p", Token::Return),
-            ("p = proc(x int)", Token::Int),
-            ("p = proc(x: array[])", Token::RBracket),
-            ("p = proc() end 42", Token::IntegerLiteral(42)),
-            ("p = proc() end q;", Token::Identifier("q".into())),
+            ("() if true return end end p", Token::Return),
+            ("(x int)", Token::Int),
+            ("(x: array[])", Token::RBracket),
+            ("() end 42", Token::IntegerLiteral(42)),
+            ("() end q;", Token::Identifier("q".into())),
         ] {
             let mut stream = spanned_stream(source);
-            assert!(super::parse_module(&mut stream).is_err(), "{source}");
+            assert!(
+                super::module::parse_proc(&mut stream, "p".into()).is_err(),
+                "{source}"
+            );
             assert_eq!(stream.peek(), Some(&rejected), "{source}");
         }
     }
@@ -299,13 +380,69 @@ mod tests {
         assert_eq!(span.to_string(), "line 2, columns 3-15");
     }
 
+    fn diagnostics(errors: Vec<super::ParseError>) -> String {
+        errors.into_iter().map(diagnostic).collect()
+    }
+
+    #[test]
+    fn recovery() {
+        for_each_fixture(file!(), "test_inputs/recovery", |path| {
+            let src = std::fs::read_to_string(path).unwrap();
+            let err = diagnostics(try_parse_located_str(&src).unwrap_err());
+            assert_pretty_snapshot!(TestData { src, err });
+        });
+        for_each_fixture_with_extension(file!(), "test_inputs/recovery", "equ", |path| {
+            let src = std::fs::read_to_string(path).unwrap();
+            let errors = try_parse_located_equate_file_str(&src).unwrap_err();
+            let unspanned = try_parse_equate_file_str(&src).unwrap_err();
+            let bare: Vec<_> = errors
+                .iter()
+                .map(|error| match error {
+                    super::ParseError::Located { error, .. } => error.as_ref(),
+                    other => other,
+                })
+                .collect();
+            assert!(bare.into_iter().eq(&unspanned), "{unspanned:?}");
+            let err = diagnostics(errors);
+            assert_pretty_snapshot!(TestData { src, err });
+        });
+    }
+
+    #[test]
+    fn every_good_input_prefix_finishes_with_bounded_errors() {
+        for (dir, ext) in [
+            ("test_inputs/good_inputs", "clu"),
+            ("test_inputs/equate_files/good", "equ"),
+        ] {
+            for_each_fixture_with_extension(file!(), dir, ext, |path| {
+                let src = std::fs::read_to_string(path).unwrap();
+                let tokens = crate::lex::token::lex_src_or_die(&src);
+                for len in 0..=tokens.len() {
+                    let mut ts = super::TokenStream::new(tokens[..len].to_vec());
+                    let errors = if ext == "equ" {
+                        super::parse_equate_file(&mut ts).err()
+                    } else {
+                        super::parse_module(&mut ts).err()
+                    };
+                    if let Some(errors) = errors {
+                        assert!(
+                            (1..=20).contains(&errors.len()),
+                            "{} prefix {len}",
+                            path.display()
+                        );
+                    }
+                }
+            });
+        }
+    }
+
     #[test]
     fn test_bad_parses() {
         for_each_fixture(file!(), "test_inputs/bad_inputs", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let r = TestData {
                 src: src_txt.to_owned(),
-                err: diagnostic(
+                err: diagnostics(
                     try_parse_located_str(&src_txt).expect_err("fixture should fail to parse"),
                 ),
             };
@@ -345,7 +482,7 @@ mod tests {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let r = TestData {
                 src: src_txt.to_owned(),
-                err: diagnostic(
+                err: diagnostics(
                     try_parse_located_equate_file_str(&src_txt)
                         .expect_err("fixture should fail to parse"),
                 ),

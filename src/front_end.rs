@@ -25,7 +25,7 @@ pub fn process_equate_file(
 fn lex_and_parse<T: std::fmt::Debug>(
     file: &Path,
     cli: &crate::Cli,
-    parse: impl FnOnce(&mut lex::TokenStream) -> Result<T, parser::ParseError>,
+    parse: impl FnOnce(&mut lex::TokenStream) -> Result<T, Vec<parser::ParseError>>,
 ) -> Result<Option<T>, CluckError> {
     let all_tokens = lex_file(file)?;
     if cli.dump_lex {

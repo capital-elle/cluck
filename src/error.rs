@@ -35,7 +35,7 @@ pub enum CluckError {
         source: std::io::Error,
     },
     Lex(LexicalError),
-    Parse(ParseError),
+    Parse(Vec<ParseError>),
     Semantic(SemanticError),
     Library(LibraryError),
     CodeGen(CodeGenError),
@@ -48,7 +48,15 @@ impl fmt::Display for CluckError {
                 write!(f, "failed to read '{}': {source}", file.display())
             }
             CluckError::Lex(e) => write!(f, "lexical error: {e}"),
-            CluckError::Parse(e) => write!(f, "parse error: {e}"),
+            CluckError::Parse(errors) => {
+                for (i, error) in errors.iter().enumerate() {
+                    if i > 0 {
+                        writeln!(f)?;
+                    }
+                    write!(f, "parse error: {error}")?;
+                }
+                Ok(())
+            }
             CluckError::Semantic(e) => write!(f, "semantic error: {e}"),
             CluckError::Library(e) => write!(f, "library error: {e}"),
             CluckError::CodeGen(e) => write!(f, "code generation error: {e}"),
@@ -61,7 +69,7 @@ impl std::error::Error for CluckError {
         match self {
             CluckError::Io { source, .. } => Some(source),
             CluckError::Lex(e) => Some(e),
-            CluckError::Parse(e) => Some(e),
+            CluckError::Parse(e) => e.first().map(|e| e as _),
             CluckError::Semantic(e) => Some(e),
             CluckError::Library(e) => Some(e),
             CluckError::CodeGen(e) => Some(e),
@@ -75,8 +83,8 @@ impl From<LexicalError> for CluckError {
     }
 }
 
-impl From<ParseError> for CluckError {
-    fn from(e: ParseError) -> Self {
+impl From<Vec<ParseError>> for CluckError {
+    fn from(e: Vec<ParseError>) -> Self {
         CluckError::Parse(e)
     }
 }

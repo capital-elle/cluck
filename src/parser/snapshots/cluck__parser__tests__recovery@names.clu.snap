@@ -1,0 +1,39 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/names.clu
+---
+src: |
+  box = cluster is box
+      rep = int
+      box = proc () returns (cvt)
+          return (1 + )
+      end box
+      bad = cluster () end bad
+  end box
+
+  same = proc () end
+  same = proc ()
+      x: int := *
+  end same
+
+  pair = cluster is pair
+      rep = int
+      pair = proc ()
+          x: int := )
+  end pair
+  )
+  later = proc () end later
+
+  item = cluster is item
+      rep = int
+      item = cluster () end item
+  end item
+err: |
+  unexpected token ), expected expression at line 4, columns 21-22
+  unexpected token cluster, expected proc or iter at line 6, columns 11-18
+  parse failed: missing 'same' after 'end' at line 10, columns 1-5
+  unexpected token *, expected expression at line 11, columns 15-16
+  unexpected token ), expected expression at line 17, columns 19-20
+  unexpected token ), expected identifier at line 19, columns 1-2
+  unexpected token cluster, expected proc or iter at line 24, columns 12-19
