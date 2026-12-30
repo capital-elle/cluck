@@ -269,7 +269,7 @@ fn an_equate_file_that_fails_to_parse_stops_before_its_uses_are_checked() {
     assert!(!result.status.success());
     assert_eq!(
         String::from_utf8_lossy(&result.stderr),
-        "Error processing broken.equ: parse error: unexpected end of file at line 1, columns 5-5\n"
+        "Error processing broken.equ: parse error: unexpected end of file at line 1, columns 5-5\nStopped before type checking; there may be more errors.\n"
     );
 }
 
@@ -410,4 +410,71 @@ fn required_operation_dispatch_emits_an_object() {
         String::from_utf8_lossy(&result.stderr)
     );
     assert!(dir.join("max.clu.o").exists());
+}
+
+#[test]
+fn broken_cluster_stops_registration_of_its_client() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(dir.join("stack.clu"), "stack = cluster is create\nrep = int\ncreate = proc () returns (cvt)\nreturn (1 + )\nend create\nend stack\n").unwrap();
+    fs::write(
+        dir.join("client.clu"),
+        "use_stack = proc (s: stack) end use_stack",
+    )
+    .unwrap();
+    let result = compile(dir, true, &["stack.clu", "client.clu"]);
+    assert_eq!(result.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&result.stderr),
+        "Error processing stack.clu: parse error: unexpected token ), expected expression at line 4, columns 13-14\nStopped before type checking; there may be more errors.\n"
+    );
+    assert!(!dir.join("client.clu.o").exists());
+}
+
+#[test]
+fn syntax_error_limit_is_per_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(dir.join("last.equ"), "x = ;").unwrap();
+    for count in [19, 20, 21] {
+        for (file, item) in [("demo.clu", "p = proc () end q\n"), ("demo.equ", "y = ;\n")] {
+            fs::write(dir.join(file), item.repeat(count)).unwrap();
+            for parse_only in [false, true] {
+                let mut args = vec![file, "last.equ"];
+                if parse_only {
+                    args.push("--parse");
+                }
+                let result = compile(dir, true, &args);
+                assert_eq!(result.status.code(), Some(1));
+                let stderr = String::from_utf8(result.stderr).unwrap();
+                let mut lines = stderr.lines();
+                for line in 1..=count.min(20) {
+                    let message = lines.next().unwrap();
+                    assert!(
+                        message.starts_with(&format!("Error processing {file}: parse error: "))
+                    );
+                    assert!(message.contains(&format!("at line {line},")));
+                }
+                if count >= 20 {
+                    assert_eq!(
+                        lines.next().unwrap(),
+                        format!("{file}: stopped after 20 errors; there may be more.")
+                    );
+                }
+                assert!(
+                    lines
+                        .next()
+                        .unwrap()
+                        .starts_with("Error processing last.equ: parse error: ")
+                );
+                if !parse_only {
+                    assert_eq!(
+                        lines.next(),
+                        Some("Stopped before type checking; there may be more errors.")
+                    );
+                }
+                assert_eq!(lines.next(), None);
+            }
+        }
+    }
 }

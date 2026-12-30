@@ -40,7 +40,20 @@ fn parsed_or_report<T>(
     had_error: &mut bool,
 ) -> Option<T> {
     result.unwrap_or_else(|e| {
-        eprintln!("Error processing {}: {}", file.display(), e);
+        if let crate::CluckError::Parse(errors) = e {
+            for error in &errors {
+                eprintln!("Error processing {}: parse error: {error}", file.display());
+            }
+            if errors.len() == crate::parser::MAX_ERRORS_PER_FILE {
+                eprintln!(
+                    "{}: stopped after {} errors; there may be more.",
+                    file.display(),
+                    errors.len()
+                );
+            }
+        } else {
+            eprintln!("Error processing {}: {}", file.display(), e);
+        }
         *had_error = true;
         None
     })
@@ -59,7 +72,6 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
     let mut modules = vec![];
     let mut equate_files = vec![];
     let mut had_error = false;
-    let mut equate_file_failed = false;
 
     for file in &cli.files {
         if cli.files.len() > 1 {
@@ -69,7 +81,6 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
         match SourceKind::from_path(file) {
             SourceKind::Equates => {
                 let result = front_end::process_equate_file(file, cli);
-                equate_file_failed |= result.is_err();
                 if let Some(equates) = parsed_or_report(file, result, &mut had_error) {
                     equate_files.push(ParsedEquateFile { path, equates });
                 }
@@ -93,11 +104,12 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
         };
     }
 
-    // Every module can refer to the equates, so they're added first. Nothing else is registered
-    // after a failed equate file, since each use of its equates would report another error.
-    if equate_file_failed {
+    // Registering against an incomplete set of definitions can invent undefined names.
+    if had_error {
+        eprintln!("Stopped before type checking; there may be more errors.");
         return Err(CompilationFailed);
     }
+
     let mut lib = semantic::library::Library::for_modules(modules.iter().map(|m| &m.ast));
     for file in &equate_files {
         if let Err(e) = lib.process_equate_file(&file.equates) {
