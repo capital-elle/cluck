@@ -9,6 +9,7 @@ pub struct TokenStream {
     tokens: Vec<Token>,
     spans: Vec<Option<SourceSpan>>,
     pos: usize,
+    attempt_end: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -36,6 +37,7 @@ impl TokenStream {
             tokens,
             spans,
             pos: 0,
+            attempt_end: None,
         }
     }
 
@@ -49,6 +51,7 @@ impl TokenStream {
             tokens,
             spans,
             pos: 0,
+            attempt_end: None,
         }
     }
 
@@ -68,15 +71,33 @@ impl TokenStream {
             .and_then(|index| self.spans.get(index).copied().flatten())
     }
 
+    pub(crate) fn position(&self) -> usize {
+        self.pos
+    }
+
+    pub(crate) fn rewind(&mut self, position: usize) {
+        assert!(position <= self.pos);
+        self.pos = position;
+        self.attempt_end = None;
+    }
+
+    /// An unsuccessful nested attempt can reach further than the restored cursor.
+    pub(crate) fn attempted_position(&self) -> usize {
+        self.attempt_end.unwrap_or(self.pos)
+    }
+
     /// Run `parse`, keeping consumed tokens only when it returns `Ok(Some(_))`.
     pub(crate) fn attempt<T, E>(
         &mut self,
         parse: impl FnOnce(&mut Self) -> Result<Option<T>, E>,
     ) -> Result<Option<T>, E> {
-        let start = self.pos;
+        let start = self.position();
+        let previous = self.attempt_end.take();
         let result = parse(self);
         if !matches!(result, Ok(Some(_))) {
-            self.pos = start;
+            let end = self.attempted_position();
+            self.rewind(start);
+            self.attempt_end = if result.is_err() { Some(end) } else { previous };
         }
         result
     }
@@ -85,6 +106,7 @@ impl TokenStream {
     pub fn advance(&mut self) -> Option<&Token> {
         let tok = self.tokens.get(self.pos)?;
         self.pos += 1;
+        self.attempt_end = None;
         Some(tok)
     }
 
@@ -338,6 +360,7 @@ mod tests {
             Ok(None)
         });
         assert_eq!(none, Ok(None));
+        assert_eq!(stream.attempted_position(), 1);
         assert_eq!(stream.peek(), Some(&Token::Identifier("bar".to_owned())));
 
         let err: Result<Option<Token>, &str> = stream.attempt(|ts| {
@@ -345,6 +368,7 @@ mod tests {
             Err("boom")
         });
         assert_eq!(err, Err("boom"));
+        assert_eq!(stream.attempted_position(), 2);
         assert_eq!(stream.peek(), Some(&Token::Identifier("bar".to_owned())));
 
         let mut nested = TokenStream::new(tokens);
@@ -356,5 +380,19 @@ mod tests {
         });
         assert_eq!(outer, Ok(None));
         assert_eq!(nested.peek(), Some(&Token::Proc));
+        assert_eq!(nested.attempted_position(), 0);
+
+        let error: Result<Option<()>, ()> = nested.attempt(|ts| {
+            ts.advance();
+            ts.attempt(|ts| {
+                ts.advance();
+                Err(())
+            })
+        });
+        assert!(error.is_err());
+        assert_eq!(nested.position(), 0);
+        assert_eq!(nested.attempted_position(), 2);
+        nested.advance();
+        assert_eq!(nested.attempted_position(), 1);
     }
 }
