@@ -233,24 +233,28 @@ lib: |-
   lib: [
       (
           "write_fields",
-          Proc {
+          Routine {
               name: "write_fields",
-              args: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                      Record(
+                          {
+                              flag: Bool,
+                              set_x: String,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [],
                   ),
-                  Record(
-                      {
-                          flag: Bool,
-                          set_x: String,
-                      },
-                  ),
-              ],
-              returns: [],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

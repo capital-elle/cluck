@@ -1,0 +1,10 @@
+bag = cluster is create
+    rep = int
+    create = proc () returns (cvt)
+        return (0)
+    end create
+end bag
+start_up = proc ()
+    for n: int in bag() do
+    end
+end start_up

@@ -236,26 +236,34 @@ lib: |-
   lib: [
       (
           "pair",
-          Iter {
+          Routine {
               name: "pair",
-              args: [
-                  Int,
-              ],
-              yields: [
-                  Int,
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Yields(
+                      [
+                          Int,
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "run",
-          Proc {
+          Routine {
               name: "run",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

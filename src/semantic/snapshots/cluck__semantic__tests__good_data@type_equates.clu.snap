@@ -397,55 +397,67 @@ lib: |-
   lib: [
       (
           "echo",
-          Proc {
+          Routine {
               name: "echo",
-              args: [
-                  Array(
+              signature: Signature {
+                  args: [
                       Array(
-                          Int,
+                          Array(
+                              Int,
+                          ),
                       ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Array(
+                                  Int,
+                              ),
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Array(
-                      Array(
-                          Int,
-                      ),
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "pair",
-          Proc {
+          Routine {
               name: "pair",
-              args: [
-                  Array(
-                      Int,
-                  ),
-              ],
-              returns: [
-                  Array(
+              signature: Signature {
+                  args: [
                       Array(
                           Int,
                       ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Array(
+                                  Int,
+                              ),
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

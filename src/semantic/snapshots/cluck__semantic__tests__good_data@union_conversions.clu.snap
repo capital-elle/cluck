@@ -162,25 +162,29 @@ lib: |-
   lib: [
       (
           "round_trip",
-          Proc {
+          Routine {
               name: "round_trip",
-              args: [
-                  Oneof(
-                      {
-                          n: Int,
-                          out: Stream,
-                      },
+              signature: Signature {
+                  args: [
+                      Oneof(
+                          {
+                              n: Int,
+                              out: Stream,
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Oneof(
+                              {
+                                  n: Int,
+                                  out: Stream,
+                              },
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Oneof(
-                      {
-                          n: Int,
-                          out: Stream,
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

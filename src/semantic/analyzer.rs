@@ -63,12 +63,9 @@ impl From<EquateValue> for Binding {
 pub struct Analyzer<'lib> {
     module_name: String,
     pub(super) lib: &'lib Library,
-    /// What the routine currently being analyzed produces, used to validate `return` and
-    /// `yield`. It is only set in a routine's body.
-    cur_outputs: Option<RoutineOutputs<'lib>>,
-    /// Exceptions of the procedure currently being analyzed, sorted by name, used to validate
-    /// `signal`.
-    cur_signals: Option<&'lib [ExceptionSpec]>,
+    /// The signature of the routine currently being analyzed, used to validate `return`,
+    /// `yield` and `signal`. It is only set in a routine's body.
+    cur_signature: Option<&'lib Signature>,
     scope_list: Vec<HashMap<String, Binding>>,
     /// Variables assigned on every path to the current statement. Active names are unique (§8.1).
     assigned: HashSet<String>,
@@ -160,8 +157,7 @@ impl<'lib> Analyzer<'lib> {
         Analyzer {
             module_name: name.to_owned(),
             lib,
-            cur_outputs: None,
-            cur_signals: None,
+            cur_signature: None,
             scope_list: vec![HashMap::new()],
             assigned: HashSet::new(),
             cur_cluster: None,
@@ -702,12 +698,14 @@ impl<'lib> Analyzer<'lib> {
                 analyzer.bind_module_equates(ast, index)?;
                 match &item.node {
                     ast::TopLevelItem::Procedure(p) => {
-                        let procedure = analyzer.process_procedure(p).at(item.span)?;
-                        tli_list.push(TopLevelItem::Procedure(procedure));
+                        let routine = analyzer.process_top_level_routine(p.into()).at(item.span)?;
+                        tli_list.push(routine);
                     }
                     ast::TopLevelItem::Iterator(it) => {
-                        let iterator = analyzer.process_iterator(it).at(item.span)?;
-                        tli_list.push(TopLevelItem::Iterator(iterator));
+                        let routine = analyzer
+                            .process_top_level_routine(it.into())
+                            .at(item.span)?;
+                        tli_list.push(routine);
                     }
                     ast::TopLevelItem::Cluster(c) => {
                         let cluster = analyzer.process_cluster(c).at(item.span)?;
@@ -723,43 +721,21 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
-    fn process_procedure(&mut self, p: &ast::Procedure) -> Result<Procedure, SemanticError> {
-        let Some(Abstraction::Proc {
-            returns, signals, ..
-        }) = self.lib.definition(&p.name, LinkTarget::Compiled)
+    fn process_top_level_routine(
+        &mut self,
+        ast: RoutineSyntax<'_>,
+    ) -> Result<TopLevelItem, SemanticError> {
+        let Some(Abstraction::Routine { signature, .. }) =
+            self.lib.definition(ast.name, LinkTarget::Compiled)
         else {
-            return Err(SemanticError::UndefinedSymbol(p.name.clone()));
+            return Err(SemanticError::UndefinedSymbol(ast.name.to_owned()));
         };
-        self.in_module_unit(|analyzer| {
-            match analyzer.process_routine(
-                p.into(),
-                p.name.clone(),
-                RoutineOutputs::Returns(returns),
-                signals,
-            )? {
-                Routine::Procedure(procedure) => Ok(procedure),
-                Routine::Iterator(_) => Err(SemanticError::InvalidState),
-            }
-        })
-    }
-
-    fn process_iterator(&mut self, it: &ast::Iter) -> Result<Iter, SemanticError> {
-        let Some(Abstraction::Iter {
-            yields, signals, ..
-        }) = self.lib.definition(&it.name, LinkTarget::Compiled)
-        else {
-            return Err(SemanticError::UndefinedSymbol(it.name.clone()));
-        };
-        self.in_module_unit(|analyzer| {
-            match analyzer.process_routine(
-                it.into(),
-                it.name.clone(),
-                RoutineOutputs::Yields(yields),
-                signals,
-            )? {
-                Routine::Iterator(iterator) => Ok(iterator),
-                Routine::Procedure(_) => Err(SemanticError::InvalidState),
-            }
+        let routine = self.in_module_unit(|analyzer| {
+            analyzer.process_routine(ast, ast.name.to_owned(), signature)
+        })?;
+        Ok(match routine {
+            Routine::Procedure(procedure) => TopLevelItem::Procedure(procedure),
+            Routine::Iterator(iterator) => TopLevelItem::Iterator(iterator),
         })
     }
 
@@ -784,18 +760,8 @@ impl<'lib> Analyzer<'lib> {
                         .get(name)
                         .ok_or(SemanticError::InvalidState)?
                         .signature;
-                    let outputs = match (syntax.iterator, &signature.outputs) {
-                        (false, Outputs::Returns(returns)) => RoutineOutputs::Returns(returns),
-                        (true, Outputs::Yields(yields)) => RoutineOutputs::Yields(yields),
-                        _ => return Err(SemanticError::InvalidState.at(routine.span)),
-                    };
                     analyzer
-                        .process_routine(
-                            syntax,
-                            format!("{}${name}", cluster.name),
-                            outputs,
-                            &signature.signals,
-                        )
+                        .process_routine(syntax, format!("{}${name}", cluster.name), signature)
                         .at(routine.span)
                 })
                 .collect::<Result<_, _>>()?;
@@ -813,18 +779,22 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
-    /// Analyze routine `ast` into a procedure or iterator called `name`, whose resolved results
-    /// and signals are `returns` and `signals`.
+    /// Analyze routine `ast` into a procedure or iterator called `name`, whose library entry is
+    /// `signature`.
     fn process_routine(
         &mut self,
         ast: RoutineSyntax<'_>,
         name: String,
-        outputs: RoutineOutputs<'lib>,
-        signals: &'lib [ExceptionSpec],
+        signature: &'lib Signature,
     ) -> Result<Routine, SemanticError> {
+        // The library is registered from the same source, so only a caller of the Rust API that
+        // pairs a library with different source can get here with the wrong kind of routine.
+        if ast.iterator != matches!(signature.outputs, Outputs::Yields(_)) {
+            return Err(SemanticError::InvalidState);
+        }
+        let signals = &signature.signals;
         let outer = std::mem::take(&mut self.assigned);
-        let prev_outputs = self.cur_outputs.replace(outputs);
-        let prev_signals = self.cur_signals.replace(signals);
+        let prev_signature = self.cur_signature.replace(signature);
         let result = self.in_routine_scope(ast, |analyzer, heading, routine_parameters| {
             analyzer.resolve_requirements(ast.restrictions, &[])?;
             let prev_cvt = std::mem::replace(&mut analyzer.cur_cvt, heading.cvt);
@@ -863,8 +833,7 @@ impl<'lib> Analyzer<'lib> {
             })
         });
         self.assigned = outer;
-        self.cur_outputs = prev_outputs;
-        self.cur_signals = prev_signals;
+        self.cur_signature = prev_signature;
         result
     }
 
@@ -876,48 +845,24 @@ impl<'lib> Analyzer<'lib> {
                 continue;
             }
             let undefined = || SemanticError::UndefinedSymbol(callee.abstraction.clone());
-            let prototype = match &callee.operation {
-                None => {
-                    let name = &callee.abstraction;
-                    let definition = self.lib.definition(name, callee.target);
-                    let (args, outputs, signals) = match definition {
-                        Some(Abstraction::Proc {
-                            args,
-                            returns,
-                            signals,
-                            ..
-                        }) => (args, Outputs::Returns(returns.clone()), signals),
-                        Some(Abstraction::Iter {
-                            args,
-                            yields,
-                            signals,
-                            ..
-                        }) => (args, Outputs::Yields(yields.clone()), signals),
-                        _ => return Err(undefined()),
-                    };
-                    Prototype {
-                        target: callee.target,
-                        name: callee.key(),
-                        args: args.clone(),
-                        outputs,
-                        signals: signals.clone(),
-                    }
-                }
+            let (target, signature) = match &callee.operation {
+                None => match self.lib.definition(&callee.abstraction, callee.target) {
+                    Some(Abstraction::Routine { signature, .. }) => (callee.target, signature),
+                    _ => return Err(undefined()),
+                },
                 Some(operation) => {
                     let routine = self
                         .lib
                         .cluster(&callee.abstraction)
                         .and_then(|routines| routines.get(operation))
                         .ok_or_else(undefined)?;
-                    let signature = routine.signature.clone();
-                    Prototype {
-                        target: LinkTarget::Compiled,
-                        name: callee.key(),
-                        args: signature.args,
-                        outputs: signature.outputs,
-                        signals: signature.signals,
-                    }
+                    (LinkTarget::Compiled, &routine.signature)
                 }
+            };
+            let prototype = Prototype {
+                name: callee.key(),
+                target,
+                signature: signature.clone(),
             };
             protos.push(prototype);
         }
@@ -1244,9 +1189,9 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         exprs: &[ast::SpannedExpression],
     ) -> Result<Statement, SemanticError> {
-        let returns = match self.cur_outputs {
-            Some(RoutineOutputs::Returns(returns)) => returns,
-            Some(RoutineOutputs::Yields(_)) => &[],
+        let returns = match self.cur_signature.map(|s| &s.outputs) {
+            Some(Outputs::Returns(returns)) => returns.as_slice(),
+            Some(Outputs::Yields(_)) => &[],
             None => return Err(SemanticError::InvalidState),
         };
         if exprs.len() != returns.len() {
@@ -1267,9 +1212,9 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         exprs: &[ast::SpannedExpression],
     ) -> Result<Statement, SemanticError> {
-        let yields = match self.cur_outputs {
-            Some(RoutineOutputs::Yields(yields)) => yields,
-            Some(RoutineOutputs::Returns(_)) => return Err(SemanticError::YieldOutsideIterator),
+        let yields = match self.cur_signature.map(|s| &s.outputs) {
+            Some(Outputs::Yields(yields)) => yields,
+            Some(Outputs::Returns(_)) => return Err(SemanticError::YieldOutsideIterator),
             None => return Err(SemanticError::InvalidState),
         };
         if exprs.len() != yields.len() {
@@ -1326,7 +1271,7 @@ impl<'lib> Analyzer<'lib> {
         name: &str,
         values: &[ast::SpannedExpression],
     ) -> Result<Statement, SemanticError> {
-        let Some(signals) = self.cur_signals else {
+        let Some(Signature { signals, .. }) = self.cur_signature else {
             return Err(SemanticError::InvalidState);
         };
         let types = resolve_signal_types(signals, name)?;
@@ -1379,7 +1324,7 @@ impl<'lib> Analyzer<'lib> {
         statement: &ast::SpannedStatement,
         names: &ast::Spanned<Vec<String>>,
     ) -> Result<Statement, SemanticError> {
-        let Some(signals) = self.cur_signals else {
+        let Some(Signature { signals, .. }) = self.cur_signature else {
             return Err(SemanticError::InvalidState);
         };
         let mut seen = HashSet::with_capacity(names.node.len());
@@ -2370,35 +2315,23 @@ impl<'lib> Analyzer<'lib> {
             .lib
             .resolve(name)
             .ok_or_else(|| SemanticError::UndefinedSymbol(name.to_owned()))?;
-        let (args, results, signals, convention, kind) = match definition {
-            Abstraction::Proc {
-                args,
-                returns,
-                signals,
-                convention,
-                ..
-            } => (args, returns, signals, convention, CallKind::Procedure),
-            Abstraction::Iter {
-                args,
-                yields,
-                signals,
-                convention,
-                ..
-            } => (args, yields, signals, convention, CallKind::Iterator),
-            _ => return Err(SemanticError::UndefinedSymbol(name.to_owned())),
+        let Abstraction::Routine {
+            signature,
+            convention,
+            ..
+        } = definition
+        else {
+            return Err(SemanticError::UndefinedSymbol(name.to_owned()));
         };
         if *convention != super::library::Convention::Native {
             return Err(SemanticError::Unsupported(
                 "foreign routine as a value".into(),
             ));
         }
-        Ok(named_constant(
-            RoutineName::Named(Callee::top_level(name, target)),
-            kind,
-            args,
-            results,
-            signals,
-        ))
+        Ok(ConstValue::Routine {
+            typ: signature.value_type(),
+            routine: RoutineName::Named(Callee::top_level(name, target)),
+        })
     }
 
     /// A name that a scope binds as a routine, as a value: an operation of `cluster`, or else the
@@ -2463,12 +2396,12 @@ impl<'lib> Analyzer<'lib> {
         operand: &ast::SpannedExpression,
         conversion: Conversion,
     ) -> Result<TypedExpression, SemanticError> {
-        // `cur_outputs` is only set in a routine's body, so this also rejects a cluster's own
+        // `cur_signature` is only set in a routine's body, so this also rejects a cluster's own
         // variable initializers, which are outside its operations (CLU §10.10).
         let cluster = self
             .cur_cluster
             .as_ref()
-            .filter(|_| self.cur_outputs.is_some())
+            .filter(|_| self.cur_signature.is_some())
             .ok_or(SemanticError::ConversionOutsideClusterRoutine(
                 conversion.keyword(),
             ))?;
@@ -2732,31 +2665,11 @@ impl<'lib> Analyzer<'lib> {
             .lib
             .resolve(name)
             .ok_or_else(|| SemanticError::UndefinedSymbol(name.to_owned()))?;
-        let (formals, results, signals) = match definition {
-            Abstraction::Proc {
-                args,
-                returns,
-                signals,
-                ..
-            } => {
-                if kind == CallKind::Iterator {
-                    return Err(SemanticError::NotAnIterator(name.clone()));
-                }
-                (args, returns, signals)
-            }
-            Abstraction::Iter {
-                args,
-                yields,
-                signals,
-                ..
-            } => {
-                if kind == CallKind::Procedure {
-                    return Err(SemanticError::IteratorCall(name.clone()));
-                }
-                (args, yields, signals)
-            }
-            _ => return Err(SemanticError::UndefinedSymbol(name.clone())),
+        let Abstraction::Routine { signature, .. } = definition else {
+            return Err(SemanticError::UndefinedSymbol(name.clone()));
         };
+        let results = call_results(&signature.outputs, kind, name)?;
+        let (formals, signals) = (&signature.args, &signature.signals);
         if is_external {
             self.record_external(name)?;
         }
@@ -2794,12 +2707,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Call<'lib>, SemanticError> {
         let qualified = format!("{cluster}${name}");
         self.require_instance(&qualified)?;
-        let results = match (&routine.signature.outputs, kind) {
-            (Outputs::Returns(types), CallKind::Procedure)
-            | (Outputs::Yields(types), CallKind::Iterator) => types,
-            (Outputs::Returns(_), _) => return Err(SemanticError::NotAnIterator(qualified)),
-            (Outputs::Yields(_), _) => return Err(SemanticError::IteratorCall(qualified)),
-        };
+        let results = call_results(&routine.signature.outputs, kind, &qualified)?;
         let args = self.process_call_arguments(&qualified, args, &routine.signature.args)?;
         self.record_cluster_call(cluster, name, routine);
         Ok(Call::Routine {
@@ -3379,14 +3287,6 @@ struct CvtResults {
     signals: HashMap<String, Vec<bool>>,
 }
 
-/// What the routine being analyzed produces: a procedure's results, or the values each item of
-/// an iterator holds.
-#[derive(Debug, Clone, Copy)]
-enum RoutineOutputs<'a> {
-    Returns(&'a [TypeSpec]),
-    Yields(&'a [TypeSpec]),
-}
-
 /// The parts of a procedure or iterator that heading resolution reads.
 #[derive(Clone, Copy)]
 struct RoutineSyntax<'a> {
@@ -3623,24 +3523,22 @@ fn cluster_constant(cluster: &str, name: &str, routine: &ClusterRoutine) -> Cons
     }
 }
 
-fn named_constant(
-    routine: RoutineName,
+/// The types a call of kind `kind` to routine `name` produces, or the error for calling a
+/// procedure as an iterator or an iterator as a procedure.
+fn call_results<'a>(
+    outputs: &'a Outputs,
     kind: CallKind,
-    args: &[TypeSpec],
-    results: &[TypeSpec],
-    signals: &[ExceptionSpec],
-) -> ConstValue {
-    let signature = Arc::new(RoutineType {
-        args: args.to_vec(),
-        results: results.to_vec(),
-        signals: signals.to_vec(),
-    });
-    ConstValue::Routine {
-        typ: match kind {
-            CallKind::Procedure => TypeSpec::Procedure(signature),
-            CallKind::Iterator => TypeSpec::Iterator(signature),
-        },
-        routine,
+    name: &str,
+) -> Result<&'a [TypeSpec], SemanticError> {
+    match (outputs, kind) {
+        (Outputs::Returns(types), CallKind::Procedure)
+        | (Outputs::Yields(types), CallKind::Iterator) => Ok(types),
+        (Outputs::Returns(_), CallKind::Iterator) => {
+            Err(SemanticError::NotAnIterator(name.to_owned()))
+        }
+        (Outputs::Yields(_), CallKind::Procedure) => {
+            Err(SemanticError::IteratorCall(name.to_owned()))
+        }
     }
 }
 
@@ -3880,7 +3778,7 @@ mod tests {
                 SemanticError::DuplicateSymbol(duplicate.to_owned())
             );
             assert_eq!(analyzer.scope_list.len(), 1);
-            assert!(analyzer.cur_outputs.is_none());
+            assert!(analyzer.cur_signature.is_none());
             assert!(!analyzer.in_scope("start_up"));
             assert!(!analyzer.in_scope("first"));
             assert!(!analyzer.in_scope("second"));
@@ -3890,7 +3788,7 @@ mod tests {
             );
             analyzer.analyze(&valid).unwrap();
             assert_eq!(analyzer.scope_list.len(), 1);
-            assert!(analyzer.cur_outputs.is_none());
+            assert!(analyzer.cur_signature.is_none());
         }
     }
 
@@ -3979,7 +3877,7 @@ mod tests {
             assert_eq!(analyzer.scope_list, outer_scopes);
             assert!(analyzer.proc_local_names.is_empty());
             assert!(analyzer.proc_external_refs.borrow().is_empty());
-            assert!(analyzer.cur_outputs.is_none());
+            assert!(analyzer.cur_signature.is_none());
             assert!(analyzer.invocations.borrow().is_empty());
         }
     }
@@ -4036,6 +3934,30 @@ mod tests {
                 "limit = 10 start_up = proc() other: int {statement} end start_up"
             ));
             assert_eq!(&analyzer.analyze(&module).unwrap_err(), expected);
+        }
+    }
+
+    #[test]
+    fn a_library_entry_of_the_wrong_kind_is_rejected() {
+        let proc_count = "count = proc () end count";
+        let iter_count = "count = iter () end count";
+        let proc_bag = "bag = cluster is f rep = int f = proc () end f end bag";
+        let iter_bag = "bag = cluster is f rep = int f = iter () end f end bag";
+        for (registered, analyzed) in [
+            (proc_count, iter_count),
+            (iter_count, proc_count),
+            (proc_bag, iter_bag),
+            (iter_bag, proc_bag),
+        ] {
+            let mut lib = Library::new();
+            lib.process_module("test", &parse_str(registered)).unwrap();
+            let mut analyzer = Analyzer::new("test", &lib);
+            let error = analyzer.analyze(&parse_str(analyzed)).unwrap_err();
+            assert_eq!(error.cause(), &SemanticError::InvalidState, "{analyzed}");
+            assert_eq!(analyzer.scope_list.len(), 1);
+            assert!(analyzer.cur_signature.is_none());
+            analyzer.analyze(&parse_str(registered)).unwrap();
+            assert!(analyzer.cur_signature.is_none());
         }
     }
 

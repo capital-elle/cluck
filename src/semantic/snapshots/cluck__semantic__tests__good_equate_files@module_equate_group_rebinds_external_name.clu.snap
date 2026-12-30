@@ -126,37 +126,49 @@ res: |-
   lib: [
       (
           "first",
-          Proc {
+          Routine {
               name: "first",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "second",
-          Proc {
+          Routine {
               name: "second",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "third",
-          Proc {
+          Routine {
               name: "third",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

@@ -129,27 +129,35 @@ lib: |-
   lib: [
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "test_proc",
-          Proc {
+          Routine {
               name: "test_proc",
-              args: [
-                  String,
-              ],
-              returns: [
-                  String,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      String,
+                  ],
+                  outputs: Returns(
+                      [
+                          String,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

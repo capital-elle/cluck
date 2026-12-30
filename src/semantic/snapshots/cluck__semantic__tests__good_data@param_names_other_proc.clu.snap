@@ -177,29 +177,37 @@ lib: |-
   lib: [
       (
           "f",
-          Proc {
+          Routine {
               name: "f",
-              args: [
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "g",
-          Proc {
+          Routine {
               name: "g",
-              args: [
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

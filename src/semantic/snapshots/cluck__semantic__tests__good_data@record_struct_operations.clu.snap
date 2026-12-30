@@ -1438,123 +1438,135 @@ lib: |-
   lib: [
       (
           "holder_equal",
-          Proc {
+          Routine {
               name: "holder_equal",
-              args: [
-                  Struct(
-                      {
-                          r: Record(
-                              {
-                                  xs: Array(
-                                      Int,
-                                  ),
-                              },
-                          ),
-                      },
+              signature: Signature {
+                  args: [
+                      Struct(
+                          {
+                              r: Record(
+                                  {
+                                      xs: Array(
+                                          Int,
+                                      ),
+                                  },
+                              ),
+                          },
+                      ),
+                      Struct(
+                          {
+                              r: Record(
+                                  {
+                                      xs: Array(
+                                          Int,
+                                      ),
+                                  },
+                              ),
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
                   ),
-                  Struct(
-                      {
-                          r: Record(
-                              {
-                                  xs: Array(
-                                      Int,
-                                  ),
-                              },
-                          ),
-                      },
-                  ),
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "record_ops",
-          Proc {
+          Routine {
               name: "record_ops",
-              args: [
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                      Record(
+                          {
+                              corner: Record(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                              name: Struct(
+                                  {
+                                      size: Int,
+                                      text: String,
+                                  },
+                              ),
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
                   ),
-                  Record(
-                      {
-                          x: Int,
-                          y: Int,
-                      },
-                  ),
-                  Record(
-                      {
-                          corner: Record(
-                              {
-                                  x: Int,
-                                  y: Int,
-                              },
-                          ),
-                          name: Struct(
-                              {
-                                  size: Int,
-                                  text: String,
-                              },
-                          ),
-                      },
-                  ),
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "struct_ops",
-          Proc {
+          Routine {
               name: "struct_ops",
-              args: [
-                  Struct(
-                      {
-                          size: Int,
-                          text: String,
-                      },
-                  ),
-                  Struct(
-                      {
-                          size: Int,
-                          text: String,
-                      },
-                  ),
-                  Struct(
-                      {
-                          left: Struct(
+              signature: Signature {
+                  args: [
+                      Struct(
+                          {
+                              size: Int,
+                              text: String,
+                          },
+                      ),
+                      Struct(
+                          {
+                              size: Int,
+                              text: String,
+                          },
+                      ),
+                      Struct(
+                          {
+                              left: Struct(
+                                  {
+                                      size: Int,
+                                      text: String,
+                                  },
+                              ),
+                              right: Record(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Struct(
                               {
                                   size: Int,
                                   text: String,
                               },
                           ),
-                          right: Record(
-                              {
-                                  x: Int,
-                                  y: Int,
-                              },
-                          ),
-                      },
+                      ],
                   ),
-              ],
-              returns: [
-                  Struct(
-                      {
-                          size: Int,
-                          text: String,
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

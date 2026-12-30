@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_name_call.clu
+---
+src: |
+  bag = cluster is create
+      rep = int
+      create = proc () returns (cvt)
+          return (0)
+      end create
+  end bag
+  start_up = proc ()
+      bag()
+  end start_up
+err: |
+  undefined symbol 'bag' at line 8, columns 5-8

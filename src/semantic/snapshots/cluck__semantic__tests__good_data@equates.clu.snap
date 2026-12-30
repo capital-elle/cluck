@@ -220,25 +220,33 @@ lib: |-
   lib: [
       (
           "area",
-          Proc {
+          Routine {
               name: "area",
-              args: [
-                  Real,
-              ],
-              returns: [
-                  Real,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Real,
+                  ],
+                  outputs: Returns(
+                      [
+                          Real,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

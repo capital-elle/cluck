@@ -91,25 +91,33 @@ lib: |-
   lib: [
       (
           "p",
-          Proc {
+          Routine {
               name: "p",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "unit",
-          Proc {
+          Routine {
               name: "unit",
-              args: [],
-              returns: [
-                  Null,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Null,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

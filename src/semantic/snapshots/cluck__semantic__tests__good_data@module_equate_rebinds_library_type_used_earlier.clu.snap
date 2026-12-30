@@ -61,25 +61,33 @@ lib: |-
   lib: [
       (
           "first",
-          Proc {
+          Routine {
               name: "first",
-              args: [
-                  Stream,
-              ],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Stream,
+                  ],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "second",
-          Proc {
+          Routine {
               name: "second",
-              args: [
-                  Int,
-              ],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

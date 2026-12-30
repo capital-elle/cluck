@@ -120,27 +120,35 @@ lib: |-
   lib: [
       (
           "custom",
-          Proc {
+          Routine {
               name: "custom",
-              args: [
-                  Bool,
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Bool,
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "run",
-          Proc {
+          Routine {
               name: "run",
-              args: [],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

@@ -468,7 +468,7 @@ fn a_conflicting_declaration_is_rejected_without_changing_the_signature() {
         &mut lib,
     )
     .expect("start_up should analyze");
-    conflicting.external_prototypes[0].outputs =
+    conflicting.external_prototypes[0].signature.outputs =
         crate::semantic::analyzer::Outputs::Returns(vec![]);
     assert_eq!(
         conflicting.codegen(&codegen_ctx).unwrap_err(),

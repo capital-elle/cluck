@@ -289,42 +289,50 @@ lib: |-
   lib: [
       (
           "identity",
-          Proc {
+          Routine {
               name: "identity",
-              args: [
-                  Array(
-                      Int,
+              signature: Signature {
+                  args: [
+                      Array(
+                          Int,
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Int,
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Array(
-                      Int,
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "read",
-          Proc {
+          Routine {
               name: "read",
-              args: [
-                  Array(
-                      Int,
-                  ),
-                  Array(
+              signature: Signature {
+                  args: [
                       Array(
                           Int,
                       ),
+                      Array(
+                          Array(
+                              Int,
+                          ),
+                      ),
+                      Int,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
                   ),
-                  Int,
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

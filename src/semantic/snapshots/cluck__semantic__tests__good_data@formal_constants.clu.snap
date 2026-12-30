@@ -163,13 +163,17 @@ lib: |-
   lib: [
       (
           "next",
-          Proc {
+          Routine {
               name: "next",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

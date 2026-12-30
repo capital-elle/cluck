@@ -71,11 +71,15 @@ lib: |-
   lib: [
       (
           "p",
-          Proc {
+          Routine {
               name: "p",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

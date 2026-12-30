@@ -536,43 +536,55 @@ lib: |-
   lib: [
       (
           "double",
-          Proc {
+          Routine {
               name: "double",
-              args: [
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "later",
-          Proc {
+          Routine {
               name: "later",
-              args: [
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "run",
-          Proc {
+          Routine {
               name: "run",
-              args: [
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

@@ -113,33 +113,37 @@ lib: |-
   lib: [
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [
-                  Record(
-                      {
-                          name: String,
-                          sink: Struct(
+              signature: Signature {
+                  args: [
+                      Record(
+                          {
+                              name: String,
+                              sink: Struct(
+                                  {
+                                      out: Stream,
+                                  },
+                              ),
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Record(
                               {
-                                  out: Stream,
+                                  name: String,
+                                  sink: Struct(
+                                      {
+                                          out: Stream,
+                                      },
+                                  ),
                               },
                           ),
-                      },
+                      ],
                   ),
-              ],
-              returns: [
-                  Record(
-                      {
-                          name: String,
-                          sink: Struct(
-                              {
-                                  out: Stream,
-                              },
-                          ),
-                      },
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

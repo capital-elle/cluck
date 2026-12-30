@@ -126,20 +126,24 @@ lib: |-
   lib: [
       (
           "object_path",
-          Proc {
+          Routine {
               name: "object_path",
-              args: [
-                  FileName,
-              ],
-              returns: [
-                  String,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "bad_format",
-                      types: [],
-                  },
-              ],
+              signature: Signature {
+                  args: [
+                      FileName,
+                  ],
+                  outputs: Returns(
+                      [
+                          String,
+                      ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad_format",
+                          types: [],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),

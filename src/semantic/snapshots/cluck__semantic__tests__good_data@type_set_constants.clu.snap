@@ -107,21 +107,29 @@ lib: |-
   lib: [
       (
           "later",
-          Proc {
+          Routine {
               name: "later",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "p",
-          Proc {
+          Routine {
               name: "p",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

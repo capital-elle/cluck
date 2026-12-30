@@ -160,13 +160,17 @@ lib: |-
   lib: [
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [
-                  String,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          String,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

@@ -196,28 +196,36 @@ lib: |-
   lib: [
       (
           "gt",
-          Proc {
+          Routine {
               name: "gt",
-              args: [
-                  Int,
-                  Int,
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

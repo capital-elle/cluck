@@ -71,31 +71,35 @@ lib: |-
   lib: [
       (
           "pop",
-          Proc {
+          Routine {
               name: "pop",
-              args: [
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "bad_index",
-                      types: [
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
                           Int,
-                          String,
                       ],
-                  },
-                  ExceptionSpec {
-                      name: "empty",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "overflow",
-                      types: [],
-                  },
-              ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad_index",
+                          types: [
+                              Int,
+                              String,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "empty",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "overflow",
+                          types: [],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),

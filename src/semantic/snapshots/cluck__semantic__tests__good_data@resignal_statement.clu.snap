@@ -779,129 +779,153 @@ lib: |-
   lib: [
       (
           "raise_ab",
-          Proc {
+          Routine {
               name: "raise_ab",
-              args: [
-                  Bool,
-              ],
-              returns: [],
-              signals: [
-                  ExceptionSpec {
-                      name: "a",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "b",
-                      types: [],
-                  },
-              ],
+              signature: Signature {
+                  args: [
+                      Bool,
+                  ],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "a",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "b",
+                          types: [],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),
       (
           "raise_beta",
-          Proc {
+          Routine {
               name: "raise_beta",
-              args: [],
-              returns: [],
-              signals: [
-                  ExceptionSpec {
-                      name: "beta",
-                      types: [
-                          Int,
-                          String,
-                      ],
-                  },
-              ],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "beta",
+                          types: [
+                              Int,
+                              String,
+                          ],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),
       (
           "raise_e_int",
-          Proc {
+          Routine {
               name: "raise_e_int",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "e",
-                      types: [
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
                           Int,
                       ],
-                  },
-              ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "e",
+                          types: [
+                              Int,
+                          ],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),
       (
           "raise_e_str",
-          Proc {
+          Routine {
               name: "raise_e_str",
-              args: [],
-              returns: [],
-              signals: [
-                  ExceptionSpec {
-                      name: "e",
-                      types: [
-                          String,
-                      ],
-                  },
-              ],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "e",
+                          types: [
+                              String,
+                          ],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),
       (
           "raise_none",
-          Proc {
+          Routine {
               name: "raise_none",
-              args: [],
-              returns: [],
-              signals: [
-                  ExceptionSpec {
-                      name: "alpha",
-                      types: [],
-                  },
-              ],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "alpha",
+                          types: [],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),
       (
           "use_resignal",
-          Proc {
+          Routine {
               name: "use_resignal",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "a",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "alpha",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "b",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "beta",
-                      types: [
-                          Int,
-                          String,
-                      ],
-                  },
-                  ExceptionSpec {
-                      name: "e",
-                      types: [
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
                           Int,
                       ],
-                  },
-              ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "a",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "alpha",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "b",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "beta",
+                          types: [
+                              Int,
+                              String,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "e",
+                          types: [
+                              Int,
+                          ],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),

@@ -213,28 +213,36 @@ lib: |-
   lib: [
       (
           "build",
-          Proc {
+          Routine {
               name: "build",
-              args: [],
-              returns: [
-                  Array(
-                      Int,
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Int,
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "describe",
-          Proc {
+          Routine {
               name: "describe",
-              args: [],
-              returns: [
-                  String,
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          String,
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

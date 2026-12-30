@@ -393,31 +393,39 @@ lib: |-
   lib: [
       (
           "counter",
-          Proc {
+          Routine {
               name: "counter",
-              args: [
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "divmod",
-          Proc {
+          Routine {
               name: "divmod",
-              args: [
-                  Int,
-                  Int,
-              ],
-              returns: [
-                  Int,
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

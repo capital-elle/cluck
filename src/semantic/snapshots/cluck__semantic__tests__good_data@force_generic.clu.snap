@@ -241,52 +241,60 @@ lib: |-
   lib: [
       (
           "get_force",
-          Proc {
+          Routine {
               name: "get_force",
-              args: [],
-              returns: [
-                  Procedure(
-                      RoutineType {
-                          args: [
-                              Any,
-                          ],
-                          results: [
-                              Parameter(
-                                  FormalId {
-                                      owner: "get_force",
-                                      name: "t",
-                                  },
-                              ),
-                          ],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "wrong_type",
-                                  types: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Procedure(
+                              RoutineType {
+                                  args: [
+                                      Any,
+                                  ],
+                                  results: [
+                                      Parameter(
+                                          FormalId {
+                                              owner: "get_force",
+                                              name: "t",
+                                          },
+                                      ),
+                                  ],
+                                  signals: [
+                                      ExceptionSpec {
+                                          name: "wrong_type",
+                                          types: [],
+                                      },
+                                  ],
                               },
-                          ],
-                      },
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [
-                  Any,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "wrong_type",
-                      types: [],
-                  },
-              ],
+              signature: Signature {
+                  args: [
+                      Any,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "wrong_type",
+                          types: [],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),

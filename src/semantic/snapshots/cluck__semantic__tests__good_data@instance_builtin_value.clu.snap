@@ -118,41 +118,45 @@ lib: |-
   lib: [
       (
           "f",
-          Proc {
+          Routine {
               name: "f",
-              args: [],
-              returns: [
-                  Procedure(
-                      RoutineType {
-                          args: [
-                              Array(
-                                  Parameter(
-                                      FormalId {
-                                          owner: "f",
-                                          name: "t",
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Procedure(
+                              RoutineType {
+                                  args: [
+                                      Array(
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "f",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ),
+                                      Int,
+                                  ],
+                                  results: [
+                                      Parameter(
+                                          FormalId {
+                                              owner: "f",
+                                              name: "t",
+                                          },
+                                      ),
+                                  ],
+                                  signals: [
+                                      ExceptionSpec {
+                                          name: "bounds",
+                                          types: [],
                                       },
-                                  ),
-                              ),
-                              Int,
-                          ],
-                          results: [
-                              Parameter(
-                                  FormalId {
-                                      owner: "f",
-                                      name: "t",
-                                  },
-                              ),
-                          ],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "bounds",
-                                  types: [],
+                                  ],
                               },
-                          ],
-                      },
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

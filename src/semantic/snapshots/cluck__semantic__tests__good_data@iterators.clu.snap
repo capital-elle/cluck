@@ -242,34 +242,42 @@ lib: |-
   lib: [
       (
           "count",
-          Iter {
+          Routine {
               name: "count",
-              args: [
-                  Int,
-                  Int,
-              ],
-              yields: [
-                  Int,
-                  Bool,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "bad_range",
-                      types: [
+              signature: Signature {
+                  args: [
+                      Int,
+                      Int,
+                  ],
+                  outputs: Yields(
+                      [
                           Int,
+                          Bool,
                       ],
-                  },
-              ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad_range",
+                          types: [
+                              Int,
+                          ],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),
       (
           "empty",
-          Iter {
+          Routine {
               name: "empty",
-              args: [],
-              yields: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Yields(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

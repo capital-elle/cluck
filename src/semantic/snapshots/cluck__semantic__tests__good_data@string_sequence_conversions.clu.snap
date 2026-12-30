@@ -268,40 +268,48 @@ lib: |-
   lib: [
       (
           "apply",
-          Proc {
+          Routine {
               name: "apply",
-              args: [
-                  Procedure(
-                      RoutineType {
-                          args: [
-                              Sequence(
-                                  Char,
-                              ),
-                          ],
-                          results: [
-                              String,
-                          ],
-                          signals: [],
-                      },
+              signature: Signature {
+                  args: [
+                      Procedure(
+                          RoutineType {
+                              args: [
+                                  Sequence(
+                                      Char,
+                                  ),
+                              ],
+                              results: [
+                                  String,
+                              ],
+                              signals: [],
+                          },
+                      ),
+                      Sequence(
+                          Char,
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          String,
+                      ],
                   ),
-                  Sequence(
-                      Char,
-                  ),
-              ],
-              returns: [
-                  String,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

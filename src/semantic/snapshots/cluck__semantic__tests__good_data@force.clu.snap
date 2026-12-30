@@ -496,20 +496,24 @@ lib: |-
   lib: [
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [
-                  Any,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [
-                  ExceptionSpec {
-                      name: "wrong_type",
-                      types: [],
-                  },
-              ],
+              signature: Signature {
+                  args: [
+                      Any,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "wrong_type",
+                          types: [],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),

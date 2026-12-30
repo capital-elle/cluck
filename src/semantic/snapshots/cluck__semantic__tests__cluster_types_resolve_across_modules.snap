@@ -112,15 +112,17 @@ res: |-
           Prototype {
               name: "counter$double",
               target: Compiled,
-              args: [
-                  Int,
-              ],
-              outputs: Returns(
-                  [
+              signature: Signature {
+                  args: [
                       Int,
                   ],
-              ),
-              signals: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
           },
       ],
   }
@@ -178,32 +180,40 @@ lib: |-
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "twice",
-          Proc {
+          Routine {
               name: "twice",
-              args: [
-                  Cluster(
-                      "counter",
+              signature: Signature {
+                  args: [
+                      Cluster(
+                          "counter",
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Cluster(
+                              "counter",
+                          ),
+                          Cluster(
+                              "counter",
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Cluster(
-                      "counter",
-                  ),
-                  Cluster(
-                      "counter",
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

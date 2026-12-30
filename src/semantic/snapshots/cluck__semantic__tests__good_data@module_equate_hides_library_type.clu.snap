@@ -161,27 +161,35 @@ lib: |-
   lib: [
       (
           "later",
-          Proc {
+          Routine {
               name: "later",
-              args: [
-                  Int,
-              ],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "stamp",
-          Proc {
+          Routine {
               name: "stamp",
-              args: [],
-              returns: [
-                  Date,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Date,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

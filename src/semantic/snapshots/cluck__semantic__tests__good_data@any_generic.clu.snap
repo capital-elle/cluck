@@ -420,20 +420,24 @@ lib: |-
   lib: [
       (
           "box_it",
-          Proc {
+          Routine {
               name: "box_it",
-              args: [
-                  Parameter(
-                      FormalId {
-                          owner: "box_it",
-                          name: "t",
-                      },
+              signature: Signature {
+                  args: [
+                      Parameter(
+                          FormalId {
+                              owner: "box_it",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Any,
+                      ],
                   ),
-              ],
-              returns: [
-                  Any,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
@@ -496,13 +500,17 @@ lib: |-
       ),
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [],
-              returns: [
-                  Any,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Any,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

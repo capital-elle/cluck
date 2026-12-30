@@ -71,13 +71,15 @@ res: |-
           Prototype {
               name: "my_fun",
               target: Compiled,
-              args: [],
-              outputs: Returns(
-                  [
-                      Int,
-                  ],
-              ),
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
           },
       ],
   }
@@ -85,25 +87,33 @@ lib: |-
   lib: [
       (
           "my_fun",
-          Proc {
+          Routine {
               name: "my_fun",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

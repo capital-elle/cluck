@@ -58,15 +58,19 @@ lib: |-
   lib: [
       (
           "my_test",
-          Proc {
+          Routine {
               name: "my_test",
-              args: [],
-              returns: [
-                  Array(
-                      Int,
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Int,
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

@@ -159,21 +159,25 @@ lib: |-
   lib: [
       (
           "rows",
-          Proc {
+          Routine {
               name: "rows",
-              args: [
-                  Array(
-                      Char,
-                  ),
-              ],
-              returns: [
-                  Array(
+              signature: Signature {
+                  args: [
                       Array(
                           Char,
                       ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Array(
+                                  Char,
+                              ),
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

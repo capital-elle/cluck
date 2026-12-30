@@ -235,28 +235,36 @@ lib: |-
   lib: [
       (
           "greet",
-          Proc {
+          Routine {
               name: "greet",
-              args: [
-                  Stream,
-                  String,
-              ],
-              returns: [
-                  Stream,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [
+                      Stream,
+                      String,
+                  ],
+                  outputs: Returns(
+                      [
+                          Stream,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [
-                  Int,
-              ],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

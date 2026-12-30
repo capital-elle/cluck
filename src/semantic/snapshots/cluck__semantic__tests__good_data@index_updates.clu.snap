@@ -496,40 +496,48 @@ lib: |-
   lib: [
       (
           "identity",
-          Proc {
+          Routine {
               name: "identity",
-              args: [
-                  Array(
-                      Int,
+              signature: Signature {
+                  args: [
+                      Array(
+                          Int,
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Int,
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Array(
-                      Int,
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "update",
-          Proc {
+          Routine {
               name: "update",
-              args: [
-                  Array(
-                      Int,
-                  ),
-                  Array(
+              signature: Signature {
+                  args: [
                       Array(
                           Int,
                       ),
+                      Array(
+                          Array(
+                              Int,
+                          ),
+                      ),
+                      Int,
+                      Int,
+                  ],
+                  outputs: Returns(
+                      [],
                   ),
-                  Int,
-                  Int,
-              ],
-              returns: [],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

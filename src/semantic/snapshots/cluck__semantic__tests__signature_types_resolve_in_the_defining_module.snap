@@ -99,19 +99,21 @@ res: |-
           Prototype {
               name: "same",
               target: Compiled,
-              args: [
-                  Array(
-                      Int,
-                  ),
-              ],
-              outputs: Returns(
-                  [
+              signature: Signature {
+                  args: [
                       Array(
                           Int,
                       ),
                   ],
-              ),
-              signals: [],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Int,
+                          ),
+                      ],
+                  ),
+                  signals: [],
+              },
           },
       ],
   }
@@ -119,29 +121,37 @@ lib: |-
   lib: [
       (
           "same",
-          Proc {
+          Routine {
               name: "same",
-              args: [
-                  Array(
-                      Int,
+              signature: Signature {
+                  args: [
+                      Array(
+                          Int,
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Array(
+                              Int,
+                          ),
+                      ],
                   ),
-              ],
-              returns: [
-                  Array(
-                      Int,
-                  ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

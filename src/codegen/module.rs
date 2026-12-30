@@ -45,16 +45,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
         }
         check_reference_globals(context, &self.external_prototypes)?;
         for proto in &self.external_prototypes {
-            declare_function(
-                &proto.name,
-                proto.target,
-                Signature {
-                    args: proto.args.clone(),
-                    outputs: proto.outputs.clone(),
-                    signals: proto.signals.clone(),
-                },
-                context,
-            )?;
+            declare_function(&proto.name, proto.target, proto.signature.clone(), context)?;
         }
         for component in &self.components {
             match component {
@@ -723,19 +714,23 @@ mod tests {
         let prototype = sem_tree::Prototype {
             target: LinkTarget::Compiled,
             name: "bag$elements".into(),
-            args: vec![TypeSpec::Cluster(Arc::new("bag".to_owned().into()))],
-            outputs: Outputs::Yields(vec![TypeSpec::Int]),
-            signals: vec![sem_tree::ExceptionSpec {
-                name: "wide".into(),
-                types: vec![TypeSpec::String, TypeSpec::Bool],
-            }],
+            signature: Signature {
+                args: vec![TypeSpec::Cluster(Arc::new("bag".to_owned().into()))],
+                outputs: Outputs::Yields(vec![TypeSpec::Int]),
+                signals: vec![sem_tree::ExceptionSpec {
+                    name: "wide".into(),
+                    types: vec![TypeSpec::String, TypeSpec::Bool],
+                }],
+            },
         };
         let mut tick = sem_tree::Prototype {
             target: LinkTarget::Compiled,
             name: "tick".into(),
-            args: vec![],
-            outputs: Outputs::Yields(vec![]),
-            signals: vec![],
+            signature: Signature {
+                args: vec![],
+                outputs: Outputs::Yields(vec![]),
+                signals: vec![],
+            },
         };
         module.external_prototypes = vec![prototype.clone(), tick.clone()];
         module.codegen(&context).unwrap();
@@ -746,7 +741,7 @@ mod tests {
             "i32 (ptr, ptr, ptr, i64)"
         );
         assert_eq!(context.routines.borrow()["tick"].function.count_params(), 3);
-        tick.outputs = Outputs::Returns(vec![]);
+        tick.signature.outputs = Outputs::Returns(vec![]);
         module.external_prototypes = vec![tick];
         assert_eq!(
             module.codegen(&context).unwrap_err(),
@@ -760,13 +755,13 @@ mod tests {
         );
 
         let mut wrong_yield = prototype.clone();
-        wrong_yield.outputs = Outputs::Yields(vec![TypeSpec::String]);
+        wrong_yield.signature.outputs = Outputs::Yields(vec![TypeSpec::String]);
         let mut wrong_signal = prototype.clone();
-        wrong_signal.signals[0].types.reverse();
+        wrong_signal.signature.signals[0].types.reverse();
         let mut renamed_signal = prototype.clone();
-        renamed_signal.signals[0].name = "other".into();
+        renamed_signal.signature.signals[0].name = "other".into();
         let mut wrong_arg = prototype;
-        wrong_arg.args[0] = TypeSpec::Cluster(Arc::new("other".to_owned().into()));
+        wrong_arg.signature.args[0] = TypeSpec::Cluster(Arc::new("other".to_owned().into()));
         for conflict in [wrong_yield, wrong_signal, renamed_signal, wrong_arg] {
             module.external_prototypes = vec![conflict];
             assert_eq!(
@@ -920,9 +915,11 @@ mod tests {
         module.external_prototypes.push(sem_tree::Prototype {
             target: LinkTarget::Compiled,
             name: "answer".into(),
-            args: vec![],
-            outputs: Outputs::Returns(vec![]),
-            signals: vec![],
+            signature: Signature {
+                args: vec![],
+                outputs: Outputs::Returns(vec![]),
+                signals: vec![],
+            },
         });
         for name in ["llvm.used", "CLU_v1_references"] {
             let context = snapshot_codegen_context(&llvm, "conflict");
@@ -951,9 +948,11 @@ mod tests {
             module.external_prototypes.push(sem_tree::Prototype {
                 target: LinkTarget::Compiled,
                 name: external.into(),
-                args: vec![],
-                outputs: Outputs::Returns(vec![]),
-                signals: vec![],
+                signature: Signature {
+                    args: vec![],
+                    outputs: Outputs::Returns(vec![]),
+                    signals: vec![],
+                },
             });
             module.codegen(&context).unwrap();
             context.module.verify().unwrap();
@@ -1019,9 +1018,11 @@ mod tests {
         conflicting.external_prototypes.push(sem_tree::Prototype {
             target: LinkTarget::Compiled,
             name: "helper".into(),
-            args: vec![],
-            outputs: Outputs::Returns(vec![TypeSpec::Bool]),
-            signals: vec![],
+            signature: Signature {
+                args: vec![],
+                outputs: Outputs::Returns(vec![TypeSpec::Bool]),
+                signals: vec![],
+            },
         });
         let mut duplicate = conflicting.clone();
         duplicate.components[1] = duplicate.components[0].clone();

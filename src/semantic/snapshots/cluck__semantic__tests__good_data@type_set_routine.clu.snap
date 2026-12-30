@@ -465,55 +465,71 @@ lib: |-
       ),
       (
           "both",
-          Proc {
+          Routine {
               name: "both",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "need",
-          Proc {
+          Routine {
               name: "need",
-              args: [
-                  Parameter(
-                      FormalId {
-                          owner: "need",
-                          name: "t",
-                      },
+              signature: Signature {
+                  args: [
+                      Parameter(
+                          FormalId {
+                              owner: "need",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [],
                   ),
-              ],
-              returns: [],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "p",
-          Proc {
+          Routine {
               name: "p",
-              args: [
-                  Parameter(
-                      FormalId {
-                          owner: "p",
-                          name: "u",
-                      },
+              signature: Signature {
+                  args: [
+                      Parameter(
+                          FormalId {
+                              owner: "p",
+                              name: "u",
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [],
                   ),
-              ],
-              returns: [],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),
       (
           "q",
-          Proc {
+          Routine {
               name: "q",
-              args: [],
-              returns: [],
-              signals: [],
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [],
+              },
               convention: Native,
           },
       ),

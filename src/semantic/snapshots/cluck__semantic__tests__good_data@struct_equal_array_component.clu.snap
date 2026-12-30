@@ -99,28 +99,32 @@ lib: |-
   lib: [
       (
           "start_up",
-          Proc {
+          Routine {
               name: "start_up",
-              args: [
-                  Struct(
-                      {
-                          xs: Array(
-                              Int,
-                          ),
-                      },
+              signature: Signature {
+                  args: [
+                      Struct(
+                          {
+                              xs: Array(
+                                  Int,
+                              ),
+                          },
+                      ),
+                      Struct(
+                          {
+                              xs: Array(
+                                  Int,
+                              ),
+                          },
+                      ),
+                  ],
+                  outputs: Returns(
+                      [
+                          Bool,
+                      ],
                   ),
-                  Struct(
-                      {
-                          xs: Array(
-                              Int,
-                          ),
-                      },
-                  ),
-              ],
-              returns: [
-                  Bool,
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

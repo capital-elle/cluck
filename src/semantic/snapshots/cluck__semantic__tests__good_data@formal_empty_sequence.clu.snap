@@ -78,20 +78,24 @@ lib: |-
   lib: [
       (
           "empty",
-          Proc {
+          Routine {
               name: "empty",
-              args: [],
-              returns: [
-                  Sequence(
-                      Parameter(
-                          FormalId {
-                              owner: "empty",
-                              name: "t",
-                          },
-                      ),
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Sequence(
+                              Parameter(
+                                  FormalId {
+                                      owner: "empty",
+                                      name: "t",
+                                  },
+                              ),
+                          ),
+                      ],
                   ),
-              ],
-              signals: [],
+                  signals: [],
+              },
               convention: Native,
           },
       ),

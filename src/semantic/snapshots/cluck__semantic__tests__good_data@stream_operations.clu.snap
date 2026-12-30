@@ -963,32 +963,36 @@ lib: |-
   lib: [
       (
           "use",
-          Proc {
+          Routine {
               name: "use",
-              args: [
-                  FileName,
-              ],
-              returns: [],
-              signals: [
-                  ExceptionSpec {
-                      name: "end_of_file",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "negative_field_width",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "no_limit",
-                      types: [],
-                  },
-                  ExceptionSpec {
-                      name: "not_possible",
-                      types: [
-                          String,
-                      ],
-                  },
-              ],
+              signature: Signature {
+                  args: [
+                      FileName,
+                  ],
+                  outputs: Returns(
+                      [],
+                  ),
+                  signals: [
+                      ExceptionSpec {
+                          name: "end_of_file",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "negative_field_width",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "no_limit",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "not_possible",
+                          types: [
+                              String,
+                          ],
+                      },
+                  ],
+              },
               convention: Native,
           },
       ),
