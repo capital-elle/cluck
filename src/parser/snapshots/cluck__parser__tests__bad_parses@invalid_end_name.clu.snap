@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/invalid_end_name.clu
+---
+src: |
+  p = proc()
+  end 42
+err: |
+  unexpected token 42, expected identifier at line 2, columns 5-7
