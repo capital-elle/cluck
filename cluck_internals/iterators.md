@@ -715,10 +715,10 @@ Use execution tests to check the following cases.
 
 **LLVM coroutines.** LLVM can split an iterator into a resumable state machine. Each `for` statement
 would heap-allocate the coroutine frame unless LLVM's optimizer proved the allocation unnecessary.
-The optimizer cannot prove that for an iterator in another object file or in libcluck. cluck runs no
-LLVM optimization passes today, so every compilation and JIT test would need coroutine passes. IR
-snapshots would show pre-split IR rather than the code that runs. libcluck iterators also cannot be
-LLVM coroutines, so `for` statements would still need a second calling convention for them.
+The optimizer cannot prove that for an iterator in another object file or in libcluck. The JIT tests
+run no LLVM optimization passes today, so each would need coroutine passes. IR snapshots would show
+pre-split IR rather than the code that runs. libcluck iterators also cannot be LLVM coroutines, so
+`for` statements would still need a second calling convention for them.
 
 **A hand-written state machine.** Code generation would move every variable live across a `yield`
 into a frame and turn each `yield` into a resume point, including yields inside nested loops,

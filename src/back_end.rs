@@ -1,6 +1,7 @@
 //! Run semantic analysis and LLVM code generation, then emit object and optional assembly files.
 
 use inkwell::OptimizationLevel;
+use inkwell::passes::PassBuilderOptions;
 use inkwell::support::LLVMString;
 use inkwell::targets::{CodeModel, InitializationConfig, RelocMode, Target, TargetMachine};
 use std::path::{Path, PathBuf};
@@ -89,20 +90,22 @@ pub fn setup_target() -> TargetMachine {
             &target_triple,
             "generic", // CPU (you can also set specific CPU names if desired)
             "",
-            OptimizationLevel::None,
+            OptimizationLevel::Default,
             RelocMode::PIC,
             CodeModel::Default,
         )
         .expect("Failed to create target machine")
 }
 
-/// Write the compiled module to an object file, and optionally to an assembly file.
+/// Optimize the compiled module and write it to an object file, and optionally to an assembly file.
 fn write_output(
     src_file: &Path,
     target_machine: &TargetMachine,
     ctx: &CodeGenContext,
     emit_assembly: bool,
 ) -> Result<EmittedFiles, LLVMString> {
+    ctx.module
+        .run_passes("default<O2>", target_machine, PassBuilderOptions::create())?;
     let output_path = object_path(src_file);
     let output_type = inkwell::targets::FileType::Object;
     let assembly = emit_assembly.then(|| assembly_path(src_file));
