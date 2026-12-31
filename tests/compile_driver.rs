@@ -506,3 +506,32 @@ fn emitted_code_is_optimized() {
     // Only an optimizer replaces the loop with its result.
     assert!(assembly.contains("1275"), "{assembly}");
 }
+
+#[test]
+fn simple_builtin_iterators_are_inlined_into_loops() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("sum.clu"),
+        "sum = proc (a: array[int], s: sequence[string]) returns (int)\n\
+         total: int := 0\n\
+         for i: int in array[int]$elements(a) do total := total + i end\n\
+         for i: int in array[int]$indexes(a) do total := total + i end\n\
+         for t: string in sequence[string]$elements(s) do total := total + string$size(t) end\n\
+         for i: int in sequence[string]$indexes(s) do total := total + i end\n\
+         for i: int in int$from_to(1, total) do total := total + i end\n\
+         return (total)\n\
+         end sum\n",
+    )
+    .unwrap();
+    let result = compile(dir, true, &["--emit-assembly", "sum.clu"]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let assembly = fs::read_to_string(dir.join("sum.clu.s")).unwrap();
+    for iterator in ["_elements", "_indexes", "_from_to"] {
+        assert!(!assembly.contains(iterator), "{iterator}: {assembly}");
+    }
+}

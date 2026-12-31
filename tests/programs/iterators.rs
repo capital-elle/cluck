@@ -381,6 +381,140 @@ fn builtin_collection_iterators_share_the_loop_body_convention() {
 }
 
 #[test]
+fn elements_come_from_the_current_array_over_the_original_indexes() {
+    let result = build_and_run(
+        r#"start_up = proc ()
+            po: stream := stream$primary_output()
+            a: array[int] := array[int]$[1: 10, 20, 30]
+            for i: int in array[int]$elements(a) do
+                stream$puts(po, int$unparse(i) || " ")
+                for j: int in int$from_to(1, 100) do array[int]$addh(a, j) end
+                a[3] := i + 1
+            end
+            stream$putl(po, int$unparse(array[int]$size(a)))
+            b: array[char] := array[char]$[1: 'a', 'b', 'c']
+            for c: char in array[char]$elements(b) do
+                stream$putc(po, c)
+                array[char]$addl(b, 'z')
+                array[char]$set_low(b, 1)
+            end
+            for i: int in array[char]$indexes(b) do
+                stream$puts(po, " " || int$unparse(i))
+                array[char]$trim(b, 1, 1)
+            end
+            stream$putl(po, "")
+         end start_up"#,
+    );
+    assert_eq!(
+        result,
+        ("10 20 21 303\naaa 1 2 3 4 5 6\n".to_owned(), Some(0))
+    );
+}
+
+#[test]
+fn builtin_iterators_yield_every_kind_of_element() {
+    let result = build_and_run(
+        r#"start_up = proc ()
+            po: stream := stream$primary_output()
+            for r: real in array[real]$elements(array[real]$[0.5, 2.25]) do
+                stream$puts(po, real$unparse(r) || " ")
+            end
+            for b: bool in array[bool]$elements(array[bool]$[true, false, true]) do
+                if b then stream$puts(po, "t") else stream$puts(po, "f") end
+            end
+            for n: null in array[null]$elements(array[null]$[nil, nil]) do
+                stream$puts(po, "n")
+            end
+            for c: char in sequence[char]$elements(sequence[char]$['x', 'y']) do
+                stream$putc(po, c)
+            end
+            for x: any in array[int]$elements(array[int]$[7]) do
+                stream$puts(po, int$unparse(force[int](x)))
+            end
+            for c: cell in array[cell]$elements(array[cell]$[cell$make(8), cell$make(9)]) do
+                stream$puts(po, int$unparse(cell$get(c)))
+            end
+            show[bool](array[bool]$[true, false])
+            show[string](array[string]$["p", "q"])
+            stream$putl(po, "")
+         end start_up
+
+         show = proc [t: type] (a: array[t]) where t has equal: proctype (t, t) returns (bool)
+            for x: t in array[t]$elements(a) do
+                if x = array[t]$bottom(a)
+                    then stream$puts(stream$primary_output(), "=")
+                    else stream$puts(stream$primary_output(), "~")
+                end
+            end
+         end show
+
+         cell = cluster is make, get
+            rep = int
+            make = proc (i: int) returns (cvt) return (i) end make
+            get = proc (c: cvt) returns (int) return (c) end get
+         end cell"#,
+    );
+    assert_eq!(result, (".5 2.25 tftnnxy789=~=~\n".to_owned(), Some(0)));
+}
+
+#[test]
+fn builtin_iterator_ranges_reach_the_int_limits_and_can_be_empty() {
+    let result = build_and_run(
+        r#"start_up = proc ()
+            po: stream := stream$primary_output()
+            max: int := 9223372036854775807
+            for i: int in int$from_to(max - 1, max) do stream$putl(po, int$unparse(i)) end
+            min: int := -max - 1
+            for i: int in int$from_to(min, min + 1) do stream$putl(po, int$unparse(i)) end
+            for i: int in int$from_to(1, 0) do stream$putl(po, "nonempty") end
+            for i: int in int$from_to(max, min) do stream$putl(po, "nonempty") end
+            a: array[string] := array[string]$create(max)
+            for s: string in array[string]$elements(a) do stream$putl(po, "nonempty") end
+            for i: int in array[string]$indexes(a) do stream$putl(po, "nonempty") end
+            array[string]$addh(a, "last")
+            for s: string in array[string]$elements(a) do stream$putl(po, s) end
+            b: array[bool] := array[bool]$[min + 1: true]
+            for i: int in array[bool]$indexes(b) do stream$putl(po, int$unparse(i)) end
+            for s: string in sequence[string]$elements(sequence[string]$[]) do
+                stream$putl(po, "nonempty")
+            end
+         end start_up"#,
+    );
+    assert_eq!(
+        result,
+        (
+            "9223372036854775806\n9223372036854775807\n-9223372036854775808\n\
+             -9223372036854775807\nlast\n-9223372036854775807\n"
+                .to_owned(),
+            Some(0)
+        )
+    );
+}
+
+#[test]
+fn collecting_garbage_in_a_loop_body_keeps_the_array_alive() {
+    let result = build_and_run(
+        r#"start_up = proc ()
+            total: int := 0
+            for s: string in array[string]$elements(names(300)) do
+                junk: array[int] := array[int]$fill(1, 50000, 7)
+                total := total + string$size(s) + array[int]$size(junk)
+            end
+            stream$putl(stream$primary_output(), int$unparse(total))
+         end start_up
+
+         names = proc (n: int) returns (array[string])
+            a: array[string] := array[string]$new()
+            for i: int in int$from_to(1, n) do
+                array[string]$addh(a, "name " || int$unparse(i))
+            end
+            return (a)
+         end names"#,
+    );
+    assert_eq!(result, ("15002292\n".to_owned(), Some(0)));
+}
+
+#[test]
 fn removing_the_next_element_raises_failure_at_the_for_statement() {
     let result = build_and_run(
         "start_up = proc ()

@@ -9,6 +9,8 @@
 // Implementation detail shared with tests; never part of the public interface.
 namespace cluck
 {
+// Generated code reads `low`, `size` and `elements` at these offsets. See
+// src/codegen/inline_iterator.rs.
 struct RuntimeArray
 {
     int64_t low;
@@ -17,6 +19,8 @@ struct RuntimeArray
     int64_t elem_size;
     void *elements;
 };
+static_assert(offsetof(RuntimeArray, low) == 0 && offsetof(RuntimeArray, size) == 8
+              && offsetof(RuntimeArray, elements) == 32);
 
 // High = low + size - 1 must be a legal int, even for an empty array.
 inline bool high_bound_overflows(int64_t low, int64_t size)
