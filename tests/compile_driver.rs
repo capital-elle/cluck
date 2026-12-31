@@ -478,3 +478,31 @@ fn syntax_error_limit_is_per_file() {
         }
     }
 }
+
+#[test]
+fn emitted_code_is_optimized() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("sum.clu"),
+        "sum = proc () returns (int)\n\
+         total: int := 0\n\
+         n: int := 1\n\
+         while n <= 50 do\n\
+         total := total + n\n\
+         n := n + 1\n\
+         end\n\
+         return (total)\n\
+         end sum\n",
+    )
+    .unwrap();
+    let result = compile(dir, true, &["--emit-assembly", "sum.clu"]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let assembly = fs::read_to_string(dir.join("sum.clu.s")).unwrap();
+    // Only an optimizer replaces the loop with its result.
+    assert!(assembly.contains("1275"), "{assembly}");
+}
