@@ -20,6 +20,7 @@ pub fn emit_int_op<'ctx>(
         IntOp::Sub => checked(context, "llvm.ssub.with.overflow", arg(0), arg(1), "sub")?,
         IntOp::Mul => checked(context, "llvm.smul.with.overflow", arg(0), arg(1), "mul")?,
         IntOp::Minus => negate(context, arg(0), "minus")?,
+        IntOp::Abs => return Err(CodeGenError::Unimplemented),
         IntOp::Lt => compare(context, IntPredicate::SLT, arg(0), arg(1), "lt")?,
         IntOp::Le => compare(context, IntPredicate::SLE, arg(0), arg(1), "le")?,
         IntOp::Ge => compare(context, IntPredicate::SGE, arg(0), arg(1), "ge")?,

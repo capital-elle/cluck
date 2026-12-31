@@ -4,9 +4,9 @@ expression: s
 input_file: src/semantic/test_inputs/bad/int_operation_not_in_manual.clu
 ---
 src: |
-  % Later CLU implementations have int$abs, but the reference manual doesn't.
+  % PCLU has int$max and int$min, but the reference manual doesn't and neither does cluck.
   start_up = proc() returns (int)
-      return (int$abs(-1))
+      return (int$max(-1, 1))
   end start_up
 err: |
-  type Int has no operation 'abs' at line 3, columns 13-24
+  type Int has no operation 'max' at line 3, columns 13-27

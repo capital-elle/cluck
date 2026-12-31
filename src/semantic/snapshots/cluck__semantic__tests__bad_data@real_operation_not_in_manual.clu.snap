@@ -4,9 +4,9 @@ expression: s
 input_file: src/semantic/test_inputs/bad/real_operation_not_in_manual.clu
 ---
 src: |
-  % Later CLU implementations have real$abs, max and min, but the reference manual doesn't.
+  % PCLU has real$max and real$min, but the reference manual doesn't and neither does cluck.
   start_up = proc() returns (real)
-      return (real$abs(-1.0))
+      return (real$max(-1.0, 1.0))
   end start_up
 err: |
-  type Real has no operation 'abs' at line 3, columns 13-27
+  type Real has no operation 'max' at line 3, columns 13-32

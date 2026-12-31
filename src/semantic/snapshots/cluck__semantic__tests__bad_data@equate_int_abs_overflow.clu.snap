@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_int_abs_overflow.clu
+---
+src: |
+  start_up = proc() returns (int)
+      lost = int$abs(-9223372036854775807 - 1)
+      return (lost)
+  end start_up
+err: |
+  constant evaluation failed: int$abs signals overflow at line 2, columns 12-45

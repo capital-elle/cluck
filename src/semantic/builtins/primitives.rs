@@ -30,6 +30,8 @@ pub(super) static INT_OPS: &[Operation] = &[
     int_op("sub", INTS, INT, &["overflow"], IntOp::Sub),
     int_op("mul", INTS, INT, &["overflow"], IntOp::Mul),
     int_op("minus", INT, INT, &["overflow"], IntOp::Minus),
+    // Not in the manual. This follows PCLU.
+    int_op("abs", INT, INT, &["overflow"], IntOp::Abs),
     int_op(
         "div",
         INTS, // dividend, divisor
@@ -89,6 +91,8 @@ pub(super) static REAL_OPS: &[Operation] = &[
     real_op("sub", REALS, REAL, RANGE, RealOp::Sub),
     real_op("mul", REALS, REAL, RANGE, RealOp::Mul),
     real_op("minus", REAL, REAL, &[], RealOp::Minus),
+    // Not in the manual. This follows PCLU, except that PCLU returns -0.0 unchanged.
+    real_op("abs", REAL, REAL, &[], RealOp::Abs),
     real_op(
         "div",
         REALS, // dividend, divisor

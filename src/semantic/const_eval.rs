@@ -2490,6 +2490,7 @@ fn apply_int(op: &Operation, kind: IntOp, args: &[i64]) -> Result<ConstValue, Se
         (IntOp::Sub, &[a, b]) => int(a.checked_sub(b)),
         (IntOp::Mul, &[a, b]) => int(a.checked_mul(b)),
         (IntOp::Minus, &[a]) => int(a.checked_neg()),
+        (IntOp::Abs, &[a]) => int(a.checked_abs()),
         (IntOp::Div, &[_, 0]) | (IntOp::Mod, &[_, 0]) => Err(zero_divide()),
         (IntOp::Div, &[a, b]) => int(a.checked_div_euclid(b)),
         // Every int is a multiple of -1, and `rem_euclid` would overflow for `int_min`.
@@ -2630,6 +2631,7 @@ fn apply_real(
             real_result(op, a * b, a != 0.0 && b != 0.0, Exact::Product(a, b))
         }
         (RealOp::Minus, &[Real(a)]) => Ok(Real(-a)),
+        (RealOp::Abs, &[Real(a)]) => Ok(Real(a.abs())),
         (RealOp::Div, &[Real(_), Real(0.0)]) => Err(signal(op, "zero_divide")),
         (RealOp::Div, &[Real(a), Real(b)]) => {
             real_result(op, a / b, a != 0.0, Exact::Quotient(a, b))

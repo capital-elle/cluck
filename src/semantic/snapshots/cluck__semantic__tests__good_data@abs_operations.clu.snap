@@ -1,0 +1,359 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/abs_operations.clu
+---
+src: |
+  % int$abs and real$abs aren't in the reference manual. They follow PCLU.
+  seven = int$abs(-7)
+  still_seven = int$abs(seven)
+  largest = int$abs(-9223372036854775807)
+  half = real$abs(-0.5)
+  still_half = real$abs(half)
+  zero = real$abs(-0.0)
+  magnitude = int$abs
+  eight = magnitude(-8)
+
+  start_up = proc() returns (int)
+      i: int := int$abs(still_seven)
+      r: real := REAL$ABS(still_half)
+      f: proctype (int) returns (int) signals (overflow) := int$abs
+      g: proctype (real) returns (real) := real$abs
+      r := g(zero)
+      return (f(i) + largest + eight)
+          except when overflow: return (0) end
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "i",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$abs,
+                                              Int,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          7,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "r",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              real$abs,
+                                              Real,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          0.5,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "f",
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Int,
+                                      ],
+                                      results: [
+                                          Int,
+                                      ],
+                                      signals: [
+                                          ExceptionSpec {
+                                              name: "overflow",
+                                              types: [],
+                                          },
+                                      ],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      RoutineType {
+                                          args: [
+                                              Int,
+                                          ],
+                                          results: [
+                                              Int,
+                                          ],
+                                          signals: [
+                                              ExceptionSpec {
+                                                  name: "overflow",
+                                                  types: [],
+                                              },
+                                          ],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              int$abs,
+                                              Int,
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "g",
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Real,
+                                      ],
+                                      results: [
+                                          Real,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      RoutineType {
+                                          args: [
+                                              Real,
+                                          ],
+                                          results: [
+                                              Real,
+                                          ],
+                                          signals: [],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              real$abs,
+                                              Real,
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "r",
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Indirect(
+                                              TypedExpression {
+                                                  typ: Procedure(
+                                                      RoutineType {
+                                                          args: [
+                                                              Real,
+                                                          ],
+                                                          results: [
+                                                              Real,
+                                                          ],
+                                                          signals: [],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "g",
+                                                      ),
+                                                  ),
+                                              },
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          0.0,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Except {
+                              statement: Return(
+                                  [
+                                      TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              BuiltinCall {
+                                                  op: ResolvedOp(
+                                                      int$add,
+                                                      Int,
+                                                  ),
+                                                  args: [
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      int$add,
+                                                                      Int,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Invocation {
+                                                                                  target: Indirect(
+                                                                                      TypedExpression {
+                                                                                          typ: Procedure(
+                                                                                              RoutineType {
+                                                                                                  args: [
+                                                                                                      Int,
+                                                                                                  ],
+                                                                                                  results: [
+                                                                                                      Int,
+                                                                                                  ],
+                                                                                                  signals: [
+                                                                                                      ExceptionSpec {
+                                                                                                          name: "overflow",
+                                                                                                          types: [],
+                                                                                                      },
+                                                                                                  ],
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "f",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ),
+                                                                                  args: [
+                                                                                      TypedExpression {
+                                                                                          typ: Int,
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "i",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              IntLiteral(
+                                                                                  9223372036854775807,
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  8,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              ),
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "overflow",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Return(
+                                                  [
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  0,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              ),
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Routine {
+              name: "start_up",
+              signature: Signature {
+                  args: [],
+                  outputs: Returns(
+                      [
+                          Int,
+                      ],
+                  ),
+                  signals: [],
+              },
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]
