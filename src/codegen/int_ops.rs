@@ -20,7 +20,7 @@ pub fn emit_int_op<'ctx>(
         IntOp::Sub => checked(context, "llvm.ssub.with.overflow", arg(0), arg(1), "sub")?,
         IntOp::Mul => checked(context, "llvm.smul.with.overflow", arg(0), arg(1), "mul")?,
         IntOp::Minus => negate(context, arg(0), "minus")?,
-        IntOp::Abs => return Err(CodeGenError::Unimplemented),
+        IntOp::Abs => abs(context, arg(0))?,
         IntOp::Lt => compare(context, IntPredicate::SLT, arg(0), arg(1), "lt")?,
         IntOp::Le => compare(context, IntPredicate::SLE, arg(0), arg(1), "le")?,
         IntOp::Ge => compare(context, IntPredicate::SGE, arg(0), arg(1), "ge")?,
@@ -297,6 +297,24 @@ fn negate<'ctx>(
     name: &str,
 ) -> Result<IntValue<'ctx>, CodeGenError> {
     checked(context, "llvm.ssub.with.overflow", zero(context), val, name)
+}
+
+/// Only `int_min` has a magnitude that doesn't fit, and it is also the only int whose negation
+/// overflows, so checking the negation signals exactly when `abs` should.
+fn abs<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    val: IntValue<'ctx>,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    let negated = negate(context, val, "abs.negated")?;
+    Ok(context
+        .builder
+        .build_select(
+            is_negative(context, val, "abs.is_negative")?,
+            negated,
+            val,
+            "abs",
+        )?
+        .into_int_value())
 }
 
 fn compare<'ctx>(
