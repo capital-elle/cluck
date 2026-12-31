@@ -13,6 +13,7 @@ use crate::testing::utils::{
 
 const FIXTURE: &str = "test_inputs/good/int_operations.clu";
 const OPERATORS_FIXTURE: &str = "test_inputs/good/int_operators.clu";
+const ABS_FIXTURE: &str = "test_inputs/good/abs_operations.clu";
 
 const EDGES: [i64; 11] = [
     i64::MIN,
@@ -96,6 +97,22 @@ fn arithmetic_matches_the_mathematical_result_when_it_fits() {
         let minus = unary(engine, "int_minus");
         for a in EDGES.into_iter().filter(|&a| a != i64::MIN) {
             assert_eq!(minus(a), -a, "int_minus({a})");
+        }
+    });
+}
+
+#[test]
+fn abs_returns_the_magnitude_and_signals_overflow_for_int_min() {
+    with_fixture(ABS_FIXTURE, |engine| {
+        let abs = unary(engine, "int_abs");
+        for a in EDGES.into_iter().filter(|&a| a != i64::MIN) {
+            assert_eq!(abs(a), a.abs(), "int_abs({a})");
+        }
+        for name in ["abs_or_zero", "int_abs_value"] {
+            let abs = unary(engine, name);
+            for a in EDGES {
+                assert_eq!(abs(a), a.checked_abs().unwrap_or(0), "{name}({a})");
+            }
         }
     });
 }
@@ -311,6 +328,7 @@ const SIGNALS: &[(&str, &str, &str, &[i64], &str)] = &[
         "overflow",
     ),
     ("minus_min", FIXTURE, "int_minus", &[i64::MIN], "overflow"),
+    ("abs_min", ABS_FIXTURE, "int_abs", &[i64::MIN], "overflow"),
     ("div_by_zero", FIXTURE, "int_div", &[1, 0], "zero_divide"),
     (
         "div_zero_by_zero",
@@ -542,7 +560,7 @@ fn call_int_proc(
 
 #[test]
 fn operations_signal_on_error() {
-    for fixture in [FIXTURE, OPERATORS_FIXTURE] {
+    for fixture in [FIXTURE, OPERATORS_FIXTURE, ABS_FIXTURE] {
         with_fixture(fixture, |engine| {
             for (case, case_fixture, name, args, signal) in SIGNALS {
                 if *case_fixture != fixture {

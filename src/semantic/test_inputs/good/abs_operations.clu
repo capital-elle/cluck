@@ -1,0 +1,19 @@
+% int$abs and real$abs aren't in the reference manual. They follow PCLU.
+seven = int$abs(-7)
+still_seven = int$abs(seven)
+largest = int$abs(-9223372036854775807)
+half = real$abs(-0.5)
+still_half = real$abs(half)
+zero = real$abs(-0.0)
+magnitude = int$abs
+eight = magnitude(-8)
+
+start_up = proc() returns (int)
+    i: int := int$abs(still_seven)
+    r: real := REAL$ABS(still_half)
+    f: proctype (int) returns (int) signals (overflow) := int$abs
+    g: proctype (real) returns (real) := real$abs
+    r := g(zero)
+    return (f(i) + largest + eight)
+        except when overflow: return (0) end
+end start_up

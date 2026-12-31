@@ -1,0 +1,25 @@
+% int$abs and real$abs aren't in the reference manual. They follow PCLU.
+int_abs = proc(a: int) returns (int)
+    return (int$abs(a))
+end int_abs
+
+real_abs = proc(a: real) returns (real)
+    return (real$abs(a))
+end real_abs
+
+abs_or_zero = proc(a: int) returns (int)
+    return (int$abs(a))
+        except when overflow: return (0) end
+end abs_or_zero
+
+% Procedure values reach each operation through a wrapper instead of inline code.
+int_abs_value = proc(a: int) returns (int)
+    f: proctype (int) returns (int) signals (overflow) := int$abs
+    return (f(a))
+        except when overflow: return (0) end
+end int_abs_value
+
+real_abs_value = proc(a: real) returns (real)
+    f: proctype (real) returns (real) := real$abs
+    return (f(a))
+end real_abs_value

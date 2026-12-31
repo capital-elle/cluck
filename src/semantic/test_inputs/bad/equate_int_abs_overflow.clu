@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    lost = int$abs(-9223372036854775807 - 1)
+    return (lost)
+end start_up

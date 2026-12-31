@@ -49,6 +49,7 @@ pub fn emit_real_op<'ctx>(
         RealOp::Minus => builder
             .build_float_neg(real(0), "minus")?
             .as_any_value_enum(),
+        RealOp::Abs => fabs(context, real(0), "abs")?.as_any_value_enum(),
         RealOp::Div => div(context, real(0), real(1))?.as_any_value_enum(),
         RealOp::Power => power(context, real(0), real(1))?.as_any_value_enum(),
         RealOp::I2r => {

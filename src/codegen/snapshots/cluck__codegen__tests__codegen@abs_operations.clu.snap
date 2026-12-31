@@ -1,0 +1,269 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/abs_operations.clu
+---
+src: |
+  % int$abs and real$abs aren't in the reference manual. They follow PCLU.
+  int_abs = proc(a: int) returns (int)
+      return (int$abs(a))
+  end int_abs
+
+  real_abs = proc(a: real) returns (real)
+      return (real$abs(a))
+  end real_abs
+
+  abs_or_zero = proc(a: int) returns (int)
+      return (int$abs(a))
+          except when overflow: return (0) end
+  end abs_or_zero
+
+  % Procedure values reach each operation through a wrapper instead of inline code.
+  int_abs_value = proc(a: int) returns (int)
+      f: proctype (int) returns (int) signals (overflow) := int$abs
+      return (f(a))
+          except when overflow: return (0) end
+  end int_abs_value
+
+  real_abs_value = proc(a: real) returns (real)
+      f: proctype (real) returns (real) := real$abs
+      return (f(a))
+  end real_abs_value
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  $"CLU_v1_builtin_Int$abs.value" = comdat any
+
+  $"CLU_v1_builtin_Real$abs.value" = comdat any
+
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @"CLU_v1_proc_int_abs$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_int_abs$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_int_abs = constant i8 0
+  @"CLU_v1_proc_real_abs$8eb2057f389d4a00.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_real_abs$8eb2057f389d4a00.word", ptr null }
+  @CLU_v1_def_real_abs = constant i8 0
+  @"CLU_v1_proc_abs_or_zero$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_abs_or_zero$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_abs_or_zero = constant i8 0
+  @"CLU_v1_builtin_Int$abs.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Int$abs.word", ptr null }, comdat
+  @"CLU_v1_proc_int_abs_value$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_int_abs_value$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_int_abs_value = constant i8 0
+  @"CLU_v1_builtin_Real$abs.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Real$abs.word", ptr null }, comdat
+  @"CLU_v1_proc_real_abs_value$8eb2057f389d4a00.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_real_abs_value$8eb2057f389d4a00.word", ptr null }
+  @CLU_v1_def_real_abs_value = constant i8 0
+
+  define i32 @"CLU_v1_proc_int_abs$f78a5310f64adecf"(ptr %out, i64 %a) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %a2 = load i64, ptr %a1, align 8
+    %abs.negated = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %a2)
+    %abs.negated.result = extractvalue { i64, i1 } %abs.negated, 0
+    %abs.negated.overflowed = extractvalue { i64, i1 } %abs.negated, 1
+    br i1 %abs.negated.overflowed, label %abs.negated.overflow, label %abs.negated.overflow.ok
+
+  abs.negated.overflow:                             ; preds = %entry
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
+  abs.negated.overflow.ok:                          ; preds = %entry
+    %abs.is_negative = icmp slt i64 %a2, 0
+    %abs = select i1 %abs.is_negative, i64 %abs.negated.result, i64 %a2
+    store i64 %abs, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_v1_proc_real_abs$8eb2057f389d4a00"(ptr %out, double %a) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %a2 = load double, ptr %a1, align 8
+    %abs = call double @llvm.fabs.f64(double %a2)
+    store double %abs, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_v1_proc_abs_or_zero$f78a5310f64adecf"(ptr %out, i64 %a) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %a2 = load i64, ptr %a1, align 8
+    %abs.negated = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %a2)
+    %abs.negated.result = extractvalue { i64, i1 } %abs.negated, 0
+    %abs.negated.overflowed = extractvalue { i64, i1 } %abs.negated, 1
+    br i1 %abs.negated.overflowed, label %abs.negated.overflow, label %abs.negated.overflow.ok
+
+  abs.negated.overflow:                             ; preds = %entry
+    br label %when.overflow
+
+  abs.negated.overflow.ok:                          ; preds = %entry
+    %abs.is_negative = icmp slt i64 %a2, 0
+    %abs = select i1 %abs.is_negative, i64 %abs.negated.result, i64 %a2
+    store i64 %abs, ptr %out, align 8
+    ret i32 0
+
+  when.overflow:                                    ; preds = %abs.negated.overflow
+    store i64 0, ptr %out, align 8
+    ret i32 0
+
+  after_except:                                     ; No predecessors!
+    unreachable
+  }
+
+  define i32 @"CLU_v1_proc_int_abs_value$f78a5310f64adecf"(ptr %out, i64 %a) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %f = alloca ptr, align 8
+    store ptr @"CLU_v1_builtin_Int$abs.value", ptr %f, align 8
+    %f2 = load ptr, ptr %f, align 8
+    %entry3 = load ptr, ptr %f2, align 8
+    %inst.address = getelementptr inbounds nuw { ptr, ptr }, ptr %f2, i32 0, i32 1
+    %inst = load ptr, ptr %inst.address, align 8
+    %a4 = load i64, ptr %a1, align 8
+    %status = call i32 %entry3(ptr %buffer, ptr %inst, i64 %a4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+      i32 2, label %call.overflow
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.overflow:                                    ; preds = %entry
+    br label %when.overflow
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+
+  when.overflow:                                    ; preds = %call.overflow
+    store i64 0, ptr %out, align 8
+    ret i32 0
+
+  after_except:                                     ; No predecessors!
+    unreachable
+  }
+
+  define i32 @"CLU_v1_proc_real_abs_value$8eb2057f389d4a00"(ptr %out, double %a) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %f = alloca ptr, align 8
+    store ptr @"CLU_v1_builtin_Real$abs.value", ptr %f, align 8
+    %f2 = load ptr, ptr %f, align 8
+    %entry3 = load ptr, ptr %f2, align 8
+    %inst.address = getelementptr inbounds nuw { ptr, ptr }, ptr %f2, i32 0, i32 1
+    %inst = load ptr, ptr %inst.address, align 8
+    %a4 = load double, ptr %a1, align 8
+    %word = bitcast double %a4 to i64
+    %status = call i32 %entry3(ptr %buffer, ptr %inst, i64 %word)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load double, ptr %buffer, align 8
+    store double %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  define private i32 @"CLU_v1_proc_int_abs$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_int_abs$f78a5310f64adecf"(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.fabs.f64(double) #0
+
+  define private i32 @"CLU_v1_proc_real_abs$8eb2057f389d4a00.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = bitcast i64 %word to double
+    %status = call i32 @"CLU_v1_proc_real_abs$8eb2057f389d4a00"(ptr %out, double %value)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_proc_abs_or_zero$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_abs_or_zero$f78a5310f64adecf"(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_builtin_Int$abs.word"(ptr %out, ptr %inst, i64 %arg.1) comdat($"CLU_v1_builtin_Int$abs.value") {
+  entry:
+    %arg.11 = alloca i64, align 8
+    store i64 %arg.1, ptr %arg.11, align 8
+    %arg.12 = load i64, ptr %arg.11, align 8
+    %abs.negated = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %arg.12)
+    %abs.negated.result = extractvalue { i64, i1 } %abs.negated, 0
+    %abs.negated.overflowed = extractvalue { i64, i1 } %abs.negated, 1
+    br i1 %abs.negated.overflowed, label %abs.negated.overflow, label %abs.negated.overflow.ok
+
+  abs.negated.overflow:                             ; preds = %entry
+    br label %when.overflow
+
+  abs.negated.overflow.ok:                          ; preds = %entry
+    %abs.is_negative = icmp slt i64 %arg.12, 0
+    %abs = select i1 %abs.is_negative, i64 %abs.negated.result, i64 %arg.12
+    store i64 %abs, ptr %out, align 8
+    ret i32 0
+
+  when.overflow:                                    ; preds = %abs.negated.overflow
+    ret i32 2
+
+  after_except:                                     ; No predecessors!
+    unreachable
+  }
+
+  declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @"CLU_v1_proc_int_abs_value$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_int_abs_value$f78a5310f64adecf"(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_builtin_Real$abs.word"(ptr %out, ptr %inst, i64 %arg.1) comdat($"CLU_v1_builtin_Real$abs.value") {
+  entry:
+    %value = bitcast i64 %arg.1 to double
+    %arg.11 = alloca double, align 8
+    store double %value, ptr %arg.11, align 8
+    %arg.12 = load double, ptr %arg.11, align 8
+    %abs = call double @llvm.fabs.f64(double %arg.12)
+    store double %abs, ptr %out, align 8
+    ret i32 0
+  }
+
+  define private i32 @"CLU_v1_proc_real_abs_value$8eb2057f389d4a00.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = bitcast i64 %word to double
+    %status = call i32 @"CLU_v1_proc_real_abs_value$8eb2057f389d4a00"(ptr %out, double %value)
+    ret i32 %status
+  }
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

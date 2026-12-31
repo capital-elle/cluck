@@ -74,6 +74,20 @@ fn arithmetic_matches_ieee_arithmetic_when_it_is_in_range() {
 }
 
 #[test]
+fn abs_clears_the_sign_of_every_real() {
+    with_fixture("test_inputs/good/abs_operations.clu", |engine| {
+        for name in ["real_abs", "real_abs_value"] {
+            let abs = unary(engine, name);
+            for r in [2.5, 0.0, f64::MIN_POSITIVE, f64::MAX] {
+                // Compare bits, since -0.0 = 0.0.
+                assert_eq!(abs(r).to_bits(), r.to_bits(), "{name}({r})");
+                assert_eq!(abs(-r).to_bits(), r.to_bits(), "{name}(-{r})");
+            }
+        }
+    });
+}
+
+#[test]
 fn r2i_rounds_to_nearest_and_ties_toward_zero() {
     with_engine(|engine| {
         let r2i = to_int(engine, "real_r2i");
