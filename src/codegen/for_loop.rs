@@ -5,7 +5,7 @@ use inkwell::basic_block::BasicBlock;
 use inkwell::values::{BasicMetadataValueEnum, FunctionValue, PointerValue};
 
 use super::any::{convert_all, includes};
-use super::builtin_value::iterator_function;
+use super::inline_iterator::loop_iterator;
 use super::{
     Assignment, CodeGenContext, CodeGenError, HandlerBinding, LoopTargets, codegen_args,
     lookup_function, outcome, statement::declare,
@@ -55,7 +55,7 @@ pub(super) fn codegen_for<'ctx>(
             (callee, Some(inst))
         }
         IteratorTarget::Routine(name) => (lookup_function(name, context)?.into(), None),
-        IteratorTarget::Builtin(op) => (iterator_function(op, context)?.into(), None),
+        IteratorTarget::Builtin(op) => (loop_iterator(op, context)?.into(), None),
     };
     let arguments = codegen_args(args, inst, context)?;
     let int = context.context.i32_type();

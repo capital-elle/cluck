@@ -28,6 +28,7 @@ mod error;
 pub use error::CodeGenError;
 mod expression;
 mod for_loop;
+mod inline_iterator;
 mod instance;
 mod int_ops;
 mod main_shim;

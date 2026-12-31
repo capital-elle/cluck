@@ -476,7 +476,22 @@ Three runtime rules apply to libcluck iterators:
   `addh` inside the loop body can reallocate and move that storage.
 
 The built-in iterators work determines each iterator's behavior from Appendix II. Every built-in
-iterator runs in libcluck. Code generation does not expand any built-in iterator inline.
+iterator has a libcluck function, which iterator values and native code use.
+
+### Inline iterators
+
+LLVM can't inline a libcluck iterator, so each item costs a call through the body pointer and, for
+`elements`, a call to fetch it. When a `for` statement names `int$from_to`, or `elements` or
+`indexes` of an array or sequence, code generation calls a private copy of the iterator that it emits
+into the module (`src/codegen/inline_iterator.rs`). It uses the same calling convention, and the
+optimizer inlines it together with the loop body.
+
+- A copy must behave exactly like its libcluck function. `array$elements` fixes its indexes at entry
+  and reloads the low bound, size and storage for every item, because the body can change them.
+- Copies read `RuntimeArray` directly. `runtime/src/array_internal.h` asserts the offsets they use,
+  so an object file and the libcluck it links with must agree on that layout.
+- `elements` of an array whose element type is a type parameter still calls libcluck, because only
+  the array knows how wide its elements are.
 
 ## Native iterators
 
