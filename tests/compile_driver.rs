@@ -480,7 +480,7 @@ fn syntax_error_limit_is_per_file() {
 }
 
 #[test]
-fn emitted_code_is_optimized() {
+fn compile_and_shorthand_use_the_last_optimization_level() {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();
     fs::write(
@@ -496,15 +496,77 @@ fn emitted_code_is_optimized() {
          end sum\n",
     )
     .unwrap();
-    let result = compile(dir, true, &["--emit-assembly", "sum.clu"]);
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let assembly = fs::read_to_string(dir.join("sum.clu.s")).unwrap();
-    // Only an optimizer replaces the loop with its result.
-    assert!(assembly.contains("1275"), "{assembly}");
+    for (explicit, flags, folded) in [
+        (true, &[][..], true),
+        (true, &["-O2", "-O0"], false),
+        (false, &["-O0", "--opt-level=2"], true),
+        (false, &["-O0"], false),
+    ] {
+        let args = [flags, &["--emit-assembly", "sum.clu"]].concat();
+        let result = compile(dir, explicit, &args);
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let assembly = fs::read_to_string(dir.join("sum.clu.s")).unwrap();
+        // Only an optimizer replaces the loop with its result.
+        assert_eq!(assembly.contains("1275"), folded, "{args:?}: {assembly}");
+    }
+}
+
+#[test]
+fn build_applies_the_optimization_level_to_assembly_and_objects() {
+    let source = "start_up = proc ()
+            total: int := 0
+            for i: int in int$from_to(1, 4) do
+                total := total + i
+            end
+            stream$putl(stream$primary_output(), int$unparse(total))
+         end start_up";
+    let build = |flags: &[&str]| {
+        let directory = tempfile::tempdir().unwrap();
+        let dir = directory.path();
+        fs::write(dir.join("sum.clu"), source).unwrap();
+        let args = [flags, &["--emit-assembly", "sum.clu"]].concat();
+        let program = common::build_in(dir, &args, &[]);
+        let output = Command::new(program).output().unwrap();
+        assert!(output.status.success(), "{flags:?}: {output:?}");
+        assert_eq!(output.stdout, b"10\n", "{flags:?}");
+        let assembly = fs::read_to_string(dir.join("sum.clu.s")).unwrap();
+        let object = fs::read(dir.join("sum.clu.o")).unwrap();
+        (assembly, object)
+    };
+    let (default_assembly, default_object) = build(&[]);
+    assert!(!default_assembly.contains("_from_to"));
+    let (assembly, object) = build(&["-O2"]);
+    assert_eq!(assembly, default_assembly);
+    assert_eq!(object, default_object);
+    let (assembly, object) = build(&["-O0"]);
+    assert!(assembly.contains("_from_to"), "{assembly}");
+    assert!(assembly.contains(".for."), "{assembly}");
+    assert_ne!(object, default_object);
+    build(&["-O1"]);
+    build(&["-O3"]);
+}
+
+#[test]
+fn build_rejects_invalid_optimization_levels_before_compiling() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(dir.join("main.clu"), "start_up = proc () end start_up").unwrap();
+    for flags in [&["-O4", "-O2"][..], &["-Os"], &["-O02"], &["-O"]] {
+        let result = Command::new(env!("CARGO_BIN_EXE_cluck"))
+            .current_dir(dir)
+            .args(["build", "main.clu"])
+            .args(flags)
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(2), "{flags:?}");
+        let stderr = String::from_utf8(result.stderr).unwrap();
+        assert!(stderr.contains("0, 1, 2, 3"), "{stderr}");
+        assert!(!dir.join("main.clu.o").exists());
+    }
 }
 
 #[test]

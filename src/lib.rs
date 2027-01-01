@@ -6,7 +6,7 @@
 //! and a thin `main.rs` binary that owns CLI parsing and the top-level
 //! driver loop.
 
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use std::path::PathBuf;
 
 pub mod back_end;
@@ -24,6 +24,20 @@ pub use error::CluckError;
 
 #[cfg(test)]
 mod testing;
+
+/// Optimization level for both LLVM passes and machine code generation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum OptLevel {
+    #[value(name = "0")]
+    O0,
+    #[value(name = "1")]
+    O1,
+    #[default]
+    #[value(name = "2")]
+    O2,
+    #[value(name = "3")]
+    O3,
+}
 
 /// Command-line options for the compiler; parsed by the binary in `main.rs`.
 #[derive(Parser, Debug, Default)]
@@ -65,6 +79,17 @@ pub struct Cli {
     /// Also emit target assembly alongside the object file.
     #[arg(long)]
     pub emit_assembly: bool,
+
+    /// Set the LLVM optimization level.
+    #[arg(
+        short = 'O',
+        long,
+        value_name = "LEVEL",
+        value_enum,
+        default_value_t,
+        overrides_with = "opt_level"
+    )]
+    pub opt_level: OptLevel,
 
     /// CLU source files to compile.
     pub files: Vec<PathBuf>,

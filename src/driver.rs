@@ -170,7 +170,7 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
     }
 
     let mut emitted = vec![];
-    let machine_target = back_end::setup_target();
+    let machine_target = back_end::setup_target_with_opt_level(cli.opt_level);
     for m in &modules {
         if m.kind == SourceKind::Spec {
             continue;
