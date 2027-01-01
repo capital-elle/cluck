@@ -455,27 +455,3 @@ void *cluck::new_elements(int64_t elem_size, size_t capacity)
     const size_t bytes = capacity * static_cast<size_t>(elem_size);
     return elem_size == 1 ? GC_MALLOC_ATOMIC(bytes) : GC_MALLOC(bytes);
 }
-
-// Constructors for Arrays.
-
-Array __Array_construct(size_t low_bound, void *data, size_t len, size_t item_size)
-{
-    Array arr;
-    if (len > 0) {
-        if (item_size != 0 && len > std::numeric_limits<size_t>::max() / item_size) {
-            array_failure("byte count overflow");
-        }
-        const size_t bytes = len * item_size;
-        arr.data = item_size == 1 ? GC_MALLOC_ATOMIC(bytes) : GC_MALLOC(bytes);
-        if (arr.data == nullptr) {
-            array_failure("element storage allocation failed");
-        }
-        std::memcpy(arr.data, data, bytes);
-    } else {
-        arr.data = nullptr;
-    }
-    arr.low_bound = low_bound;
-    arr.high_bound = low_bound + len - 1;
-    arr.capacity = len;
-    return arr;
-}

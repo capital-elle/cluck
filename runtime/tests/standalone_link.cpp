@@ -2,8 +2,6 @@
 #include "date.h"
 #include "runtime.h"
 
-#include <cstdint>
-
 int main()
 {
     CLU_RT_init_v1();
@@ -11,8 +9,12 @@ int main()
     if (CLU_RT_now_utc(out) != CLU_RT_NORMAL) {
         return 1;
     }
-    uint8_t input[] = {3, 5, 8};
-    Array array = __Array_construct(0, input, 3, sizeof(uint8_t));
-    const auto *data = static_cast<const uint8_t *>(array.data);
-    return data && data[0] == 3 && data[1] == 5 && data[2] == 8 ? 0 : 1;
+    if (CLU_RT_array_fill(out, 1, 3, 5, 1) != CLU_RT_NORMAL) {
+        return 1;
+    }
+    void *array = out[0].p;
+    if (CLU_RT_array_fetch(out, array, 3) != CLU_RT_NORMAL) {
+        return 1;
+    }
+    return out[0].b == 5 ? 0 : 1;
 }
