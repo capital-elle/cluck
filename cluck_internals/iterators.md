@@ -483,8 +483,9 @@ iterator has a libcluck function, which iterator values and native code use.
 LLVM can't inline a libcluck iterator, so each item costs a call through the body pointer and, for
 `elements`, a call to fetch it. When a `for` statement names `int$from_to`, or `elements` or
 `indexes` of an array or sequence, code generation calls a private copy of the iterator that it emits
-into the module (`src/codegen/inline_iterator.rs`). It uses the same calling convention, and the
-optimizer inlines it together with the loop body.
+into the module (`src/codegen/inline_iterator.rs`). The copy uses the same calling convention at
+every optimization level. At `-O0` the iterator and loop body remain separate functions. At the
+default `-O2`, LLVM can inline both into the enclosing routine and unroll the loop.
 
 - A copy must behave exactly like its libcluck function. `array$elements` fixes its indexes at entry
   and reloads the low bound, size and storage for every item, because the body can change them.

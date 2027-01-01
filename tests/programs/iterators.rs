@@ -382,7 +382,10 @@ fn builtin_collection_iterators_share_the_loop_body_convention() {
 
 #[test]
 fn elements_come_from_the_current_array_over_the_original_indexes() {
-    let result = build_and_run(
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
         r#"start_up = proc ()
             po: stream := stream$primary_output()
             a: array[int] := array[int]$[1: 10, 20, 30]
@@ -404,11 +407,17 @@ fn elements_come_from_the_current_array_over_the_original_indexes() {
             end
             stream$putl(po, "")
          end start_up"#,
-    );
-    assert_eq!(
-        result,
-        ("10 20 21 303\naaa 1 2 3 4 5 6\n".to_owned(), Some(0))
-    );
+    )
+    .unwrap();
+    for level in ["-O0", "-O1", "-O2", "-O3"] {
+        let program = common::build_in(dir, &["main.clu"], &[level.as_ref()]);
+        let output = Command::new(program).output().unwrap();
+        assert_eq!(
+            stdout_and_exit_code(output),
+            ("10 20 21 303\naaa 1 2 3 4 5 6\n".to_owned(), Some(0)),
+            "{level}"
+        );
+    }
 }
 
 #[test]

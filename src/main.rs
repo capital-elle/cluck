@@ -1,5 +1,5 @@
 use clap::{Parser, Subcommand};
-use cluck::{Cli, driver, link::LinkOptions};
+use cluck::{Cli, OptLevel, driver, link::LinkOptions};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -27,6 +27,16 @@ enum Commands {
         /// Also emit assembly alongside object files.
         #[arg(long)]
         emit_assembly: bool,
+        /// Set the LLVM optimization level.
+        #[arg(
+            short = 'O',
+            long,
+            value_name = "LEVEL",
+            value_enum,
+            default_value_t,
+            overrides_with = "opt_level"
+        )]
+        opt_level: OptLevel,
         #[command(flatten)]
         options: LinkOptions,
     },
@@ -60,9 +70,10 @@ fn main() {
         Some(Commands::Build {
             files,
             emit_assembly,
+            opt_level,
             options,
         }) => {
-            let result = build(files, emit_assembly, options);
+            let result = build(files, emit_assembly, opt_level, options);
             if let Err(error) = &result {
                 eprintln!("error: {error}");
             }
@@ -83,7 +94,12 @@ fn main() {
     }
 }
 
-fn build(files: Vec<PathBuf>, emit_assembly: bool, options: LinkOptions) -> Result<(), String> {
+fn build(
+    files: Vec<PathBuf>,
+    emit_assembly: bool,
+    opt_level: OptLevel,
+    options: LinkOptions,
+) -> Result<(), String> {
     if files
         .iter()
         .any(|path| cluck::link::same_file(path, &options.output))
@@ -108,6 +124,7 @@ fn build(files: Vec<PathBuf>, emit_assembly: bool, options: LinkOptions) -> Resu
     let compile = Cli {
         files,
         emit_assembly,
+        opt_level,
         ..Cli::default()
     };
     let emitted =

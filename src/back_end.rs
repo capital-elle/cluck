@@ -8,7 +8,18 @@ use std::path::{Path, PathBuf};
 
 use crate::codegen::{self, CodeGen, CodeGenContext, CodeGenError};
 use crate::error::CluckError;
-use crate::{parser, semantic};
+use crate::{OptLevel, parser, semantic};
+
+impl OptLevel {
+    fn llvm_settings(self) -> (OptimizationLevel, &'static str) {
+        match self {
+            Self::O0 => (OptimizationLevel::None, "default<O0>"),
+            Self::O1 => (OptimizationLevel::Less, "default<O1>"),
+            Self::O2 => (OptimizationLevel::Default, "default<O2>"),
+            Self::O3 => (OptimizationLevel::Aggressive, "default<O3>"),
+        }
+    }
+}
 
 /// Files successfully emitted for one implementation module.
 #[derive(Debug)]
@@ -19,6 +30,9 @@ pub struct EmittedFiles {
 
 /// Process a parsed module through semantic analysis and code generation, optionally emitting
 /// object and assembly files.
+///
+/// Create `machine_target` with [`setup_target_with_opt_level`] using `cli.opt_level` so machine
+/// code generation and the LLVM pass pipeline use the same level.
 pub fn process_module(
     source_path: &Path,
     module: &parser::ast::Module,
@@ -51,9 +65,15 @@ pub fn process_module(
 
     if !cli.no_write {
         println!("Writing output...");
-        return write_output(source_path, machine_target, &codegen_ctx, cli.emit_assembly)
-            .map(Some)
-            .map_err(|e| CodeGenError::LLVMError(e.to_string()).into());
+        return write_output(
+            source_path,
+            machine_target,
+            &codegen_ctx,
+            cli.emit_assembly,
+            cli.opt_level,
+        )
+        .map(Some)
+        .map_err(|e| CodeGenError::LLVMError(e.to_string()).into());
     }
     Ok(None)
 }
@@ -73,8 +93,14 @@ fn emit_main_shim_if_startup(
     Ok(())
 }
 
-/// Initialize LLVM and create a target machine for the host architecture.
+/// Create a host target machine at the default optimization level.
 pub fn setup_target() -> TargetMachine {
+    setup_target_with_opt_level(OptLevel::default())
+}
+
+/// Initialize LLVM and create a host target machine at the requested optimization level.
+pub fn setup_target_with_opt_level(opt_level: OptLevel) -> TargetMachine {
+    let (level, _) = opt_level.llvm_settings();
     Target::initialize_native(&InitializationConfig::default())
         .expect("Failed to initialize native target");
 
@@ -90,7 +116,7 @@ pub fn setup_target() -> TargetMachine {
             &target_triple,
             "generic", // CPU (you can also set specific CPU names if desired)
             "",
-            OptimizationLevel::Default,
+            level,
             RelocMode::PIC,
             CodeModel::Default,
         )
@@ -103,9 +129,11 @@ fn write_output(
     target_machine: &TargetMachine,
     ctx: &CodeGenContext,
     emit_assembly: bool,
+    opt_level: OptLevel,
 ) -> Result<EmittedFiles, LLVMString> {
+    let (_, pipeline) = opt_level.llvm_settings();
     ctx.module
-        .run_passes("default<O2>", target_machine, PassBuilderOptions::create())?;
+        .run_passes(pipeline, target_machine, PassBuilderOptions::create())?;
     let output_path = object_path(src_file);
     let output_type = inkwell::targets::FileType::Object;
     let assembly = emit_assembly.then(|| assembly_path(src_file));
@@ -141,4 +169,19 @@ pub fn object_path(source: &Path) -> PathBuf {
 /// Path of the assembly emitted for an implementation source file.
 pub fn assembly_path(source: &Path) -> PathBuf {
     appended_extension(source, "s")
+}
+
+#[test]
+fn optimization_flags_select_matching_machine_and_pass_levels() {
+    use clap::Parser;
+
+    for (flag, machine, pipeline) in [
+        ("-O0", OptimizationLevel::None, "default<O0>"),
+        ("-O1", OptimizationLevel::Less, "default<O1>"),
+        ("-O2", OptimizationLevel::Default, "default<O2>"),
+        ("-O3", OptimizationLevel::Aggressive, "default<O3>"),
+    ] {
+        let cli = crate::Cli::try_parse_from(["cluck", flag]).unwrap();
+        assert_eq!(cli.opt_level.llvm_settings(), (machine, pipeline), "{flag}");
+    }
 }

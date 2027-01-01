@@ -132,6 +132,15 @@ cluck link demo.clu.o helpers.clu.o --runtime-dir runtime/build -o demo
 options, including `--emit-assembly` and `--no-write`. Compilation alone does not require the
 runtime library or a C++ driver.
 
+Use `-O0`, `-O1`, `-O2`, or `-O3` with `cluck build`, `cluck compile`, or the shorthand to set
+the LLVM optimization level. The default is `-O2`. You can also write `--opt-level 0` for `-O0`.
+Each flag needs a valid level and the last one wins.
+
+Try `cluck compile -O0 --emit-assembly demo.clu` to follow the source in `demo.clu.s`. At `-O0`
+you can see calls to simple built-in iterators and their loop bodies that LLVM normally inlines
+at `-O2`. The same level applies to the object file. It leaves the prebuilt runtime unchanged
+and does not add debug information.
+
 Linking requires a working host C++ toolchain (`c++` by default). Select another with `--driver g++`
 or `--driver clang++`. Repeat `--driver-arg=VALUE` to pass additional arguments after the objects
 and runtime libraries (for example, `--driver-arg=-lz` to link zlib), and use `--verbose` to display
