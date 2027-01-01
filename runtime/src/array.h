@@ -3,7 +3,6 @@
 
 #include "outcome.h"
 
-#include <cstddef>
 #include <cstdint>
 
 extern "C"
@@ -30,16 +29,5 @@ extern "C"
     uint32_t CLU_RT_array_store(clu_slot *out, void *array, int64_t index, uint64_t element);
     uint32_t CLU_RT_array_bottom(clu_slot *out, void *array);
     uint32_t CLU_RT_array_top(clu_slot *out, void *array);
-
-    struct Array
-    {
-        void *data;
-        size_t low_bound;
-        size_t high_bound;
-        size_t capacity;
-    };
-
-    /// Construct an array with the data stored in the heap.
-    Array __Array_construct(size_t low_bound, void *data, size_t len, size_t item_size);
 }
 #endif

@@ -10,36 +10,6 @@
 #include <limits>
 #include <utility>
 
-TEST(ArrayConstructTest, CopiesTheElementsAndSetsTheBounds)
-{
-    uint8_t data[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-    Array arr = __Array_construct(0, data, 10, sizeof(uint8_t));
-    ASSERT_EQ(arr.low_bound, 0);
-    ASSERT_EQ(arr.high_bound, 9);
-    ASSERT_EQ(arr.capacity, 10);
-    ASSERT_NE(arr.data, nullptr);
-    uint8_t *data_ptr = static_cast<uint8_t *>(arr.data);
-    ASSERT_EQ(data_ptr[0], 1);
-    ASSERT_EQ(data_ptr[9], 10);
-}
-
-TEST(ArrayConstructTest, StorageKindFollowsElementWidth)
-{
-    using cluck::test::GcKind;
-    using cluck::test::gc_kind;
-    uint8_t bytes[] = {1, 2, 3};
-    EXPECT_EQ(gc_kind(__Array_construct(0, bytes, 3, sizeof(uint8_t)).data), GcKind::PointerFree);
-    void *words[] = {bytes, nullptr};
-    EXPECT_EQ(gc_kind(__Array_construct(0, words, 2, sizeof(void *)).data), GcKind::Scanned);
-}
-
-TEST(ArrayConstructDeathTest, ByteCountOverflowAborts)
-{
-    uint64_t word = 0;
-    const size_t len = std::numeric_limits<size_t>::max() / sizeof(word) + 1;
-    EXPECT_DEATH(__Array_construct(0, &word, len, sizeof(word)), "byte count overflow");
-}
-
 namespace
 {
 cluck::RuntimeArray *create(int64_t low, int64_t width)
