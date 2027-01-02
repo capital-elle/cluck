@@ -1,0 +1,42 @@
+extra = proc ()
+    x: int := 1 end
+    y: int := 2
+    if true then x := 2 end
+    end
+    return
+end extra
+
+before_statements = proc ()
+    end
+    while true do break end end
+    array[int]$addh(a, 1)
+    begin end end
+    before_statements()
+    end end
+end before_statements
+
+semicolons = proc (x: cvt)
+    end; x := 1
+    end; down(x)[1] := 0
+    end up(x).size := 1
+    end force[int](x)
+    end;
+end semicolons
+
+box = cluster is fill, drain
+    rep = int
+    fill = proc ()
+        if true then x := 1 end end
+    end fill
+    drain = proc ()
+        x := 1
+    end
+end box
+
+unnamed = proc ()
+    x := 1
+end
+t = int
+after = proc ()
+    x: int := *
+end after

@@ -1,0 +1,57 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/missing_end.clu
+---
+src: |
+  countdown = proc (n: int)
+      while n > 0 do
+          n := n - 1
+  end countdown
+
+  branches = proc (n: int)
+      if n = 1 then
+          n := 2
+      elseif n = 2 then
+          n := 3
+      else
+          n := 4
+  end branches;
+
+  blocks = proc ()
+      begin
+          for i: int in numbers() do
+              i := 1
+  end blocks
+
+  arms = proc (u: choice)
+      tagcase u
+          tag a: x := 1
+          others: x := 2
+  end arms
+
+  handlers = proc ()
+      begin
+          work()
+      end
+      except
+          when bad: x := 1
+          others: x := 2
+  end handlers
+
+  next_header = proc ()
+      while true do
+  after = proc () end after
+
+  to_eof = proc ()
+      x := 1
+      if true then
+          x := 2
+err: |
+  missing 'end' for 'while' on line 2 at line 4, columns 1-4
+  missing 'end' for 'if' on line 7 at line 13, columns 1-4
+  missing 'end' for 'for' on line 17 at line 19, columns 1-4
+  missing 'end' for 'tagcase' on line 22 at line 25, columns 1-4
+  missing 'end' for 'except' on line 31 at line 34, columns 1-4
+  missing 'end' for 'while' on line 37 at line 38, columns 1-6
+  missing 'end' for 'if' on line 42 at line 43, columns 15-15
