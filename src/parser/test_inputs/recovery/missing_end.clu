@@ -1,0 +1,43 @@
+countdown = proc (n: int)
+    while n > 0 do
+        n := n - 1
+end countdown
+
+branches = proc (n: int)
+    if n = 1 then
+        n := 2
+    elseif n = 2 then
+        n := 3
+    else
+        n := 4
+end branches;
+
+blocks = proc ()
+    begin
+        for i: int in numbers() do
+            i := 1
+end blocks
+
+arms = proc (u: choice)
+    tagcase u
+        tag a: x := 1
+        others: x := 2
+end arms
+
+handlers = proc ()
+    begin
+        work()
+    end
+    except
+        when bad: x := 1
+        others: x := 2
+end handlers
+
+next_header = proc ()
+    while true do
+after = proc () end after
+
+to_eof = proc ()
+    x := 1
+    if true then
+        x := 2

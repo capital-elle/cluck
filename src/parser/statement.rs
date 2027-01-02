@@ -2,7 +2,7 @@
 //! CLU supports.
 
 use crate::error::ResultExt;
-use crate::lex::{Token, TokenStream, token::TokenKind};
+use crate::lex::{SourceSpan, Token, TokenStream, token::TokenKind};
 
 use super::{
     ListDelimiter, ParseError, Parser, SyntaxExpectation, ast,
@@ -120,7 +120,8 @@ fn parse_statement_inner(parser: &mut Parser) -> Result<Option<ast::Statement>, 
         }
         Token::Begin => {
             parser.ts.advance();
-            ast::Statement::Block(parse_body_then_end(parser)?)
+            let opened = parser.ts.previous_span();
+            ast::Statement::Block(parse_body_then_end(parser, TokenKind::Begin, opened)?)
         }
         Token::Own => {
             return Err(ParseError::ParseFailed(
@@ -151,6 +152,7 @@ fn parse_opt_expression_tuple(
 
 /// After `if`: `condition "then" body { "elseif" condition "then" body } [ "else" body ] "end"`.
 fn parse_if(parser: &mut Parser) -> Result<ast::Statement, ParseError> {
+    let opened = parser.ts.previous_span();
     let (condition, then_body) = parse_conditional_branch(parser)?;
     let mut elseif_branches = vec![];
     while parser.ts.eat_if(&Token::ElseIf) {
@@ -161,7 +163,7 @@ fn parse_if(parser: &mut Parser) -> Result<ast::Statement, ParseError> {
     } else {
         None
     };
-    parser.ts.expect_next(&Token::End)?;
+    parser.finish_block(TokenKind::If, opened)?;
 
     // Build nested `If` nodes from the last `elseif` backward so each sits in the prior branch's
     // `else`. Each synthetic `If` keeps its condition's span to match existing diagnostics.
@@ -196,6 +198,7 @@ fn parse_conditional_branch(
 }
 
 fn parse_for(parser: &mut Parser) -> Result<ast::Statement, ParseError> {
+    let opened = parser.ts.previous_span();
     let bindings = if parser.ts.is_next(&Token::In) {
         ast::ForBindings::Declarations(vec![])
     } else {
@@ -220,7 +223,7 @@ fn parse_for(parser: &mut Parser) -> Result<ast::Statement, ParseError> {
                 .at(span)
         })?;
     parser.ts.expect_next(&Token::Do)?;
-    let body = parse_body_then_end(parser)?;
+    let body = parse_body_then_end(parser, TokenKind::For, opened)?;
     Ok(ast::Statement::For {
         bindings,
         call,
@@ -230,14 +233,16 @@ fn parse_for(parser: &mut Parser) -> Result<ast::Statement, ParseError> {
 
 /// After `while`: `expression "do" body "end"`.
 fn parse_while(parser: &mut Parser) -> Result<ast::Statement, ParseError> {
+    let opened = parser.ts.previous_span();
     let condition = parse_expression(parser.ts)?;
     parser.ts.expect_next(&Token::Do)?;
-    let body = parse_body_then_end(parser)?;
+    let body = parse_body_then_end(parser, TokenKind::While, opened)?;
     Ok(ast::Statement::While { condition, body })
 }
 
 /// After `tagcase`: `expression tag_arm { tag_arm } [ "others" ":" body ] "end"`.
 fn parse_tagcase(parser: &mut Parser) -> Result<ast::Statement, ParseError> {
+    let opened = parser.ts.previous_span();
     let subject = parse_expression(parser.ts)?;
     let mut arms = vec![parse_tag_arm(parser)?];
     while parser.ts.is_next(&Token::Tag) {
@@ -251,7 +256,7 @@ fn parse_tagcase(parser: &mut Parser) -> Result<ast::Statement, ParseError> {
     } else {
         None
     };
-    parser.ts.expect_next(&Token::End)?;
+    parser.finish_block(TokenKind::Tagcase, opened)?;
     Ok(ast::Statement::TagCase {
         subject,
         arms,
@@ -290,10 +295,14 @@ fn parse_opt_binding(ts: &mut TokenStream) -> Result<Option<(String, ast::TypeSp
     Ok(Some((name, typ)))
 }
 
-/// Parse `body "end"`, used by `while` and `begin` blocks.
-fn parse_body_then_end(parser: &mut Parser) -> Result<ast::Body, ParseError> {
+/// Parse `body "end"`, used by `for`, `while` and `begin` blocks.
+fn parse_body_then_end(
+    parser: &mut Parser,
+    keyword: TokenKind,
+    opened: Option<SourceSpan>,
+) -> Result<ast::Body, ParseError> {
     let body = parse_body(parser)?;
-    parser.ts.expect_next(&Token::End)?;
+    parser.finish_block(keyword, opened)?;
     Ok(body)
 }
 
@@ -304,6 +313,7 @@ struct ExceptHandlers {
 
 /// After `except`: `{ when_handler } [ others_handler ] "end"`.
 fn parse_except_handlers(parser: &mut Parser) -> Result<ExceptHandlers, ParseError> {
+    let opened = parser.ts.previous_span();
     let mut handlers = vec![];
     while parser.ts.is_next(&Token::When) {
         handlers.push(parse_when_handler(parser)?);
@@ -313,7 +323,7 @@ fn parse_except_handlers(parser: &mut Parser) -> Result<ExceptHandlers, ParseErr
     } else {
         None
     };
-    parser.ts.expect_next(&Token::End)?;
+    parser.finish_block(TokenKind::Except, opened)?;
     Ok(ExceptHandlers { handlers, others })
 }
 

@@ -1,0 +1,49 @@
+count = proc ()
+    if done then return end
+    count = count + 1
+end count
+
+compute = proc ()
+    if ok then
+        x: int := 1
+end comput
+helper = proc ()
+    helper
+end helper
+
+forgot_parens = proc ()
+    if ok then x := 1 end
+    helper
+end forgot_parens
+
+box = cluster is fill, drain
+    rep = int
+    fill = proc ()
+        while true do
+            x := 1
+    end fil
+    drain = proc ()
+        while true do
+            x := 1
+    end drian
+end box
+
+jar = cluster is open
+    rep = int
+    open = proc ()
+        while true do
+            x := 1
+end jar
+
+same = cluster is same
+    rep = int
+    same = proc ()
+        if true then x := 1 end
+        helper
+    end same
+end same
+
+last = proc ()
+    begin
+        x := 1
+end lost

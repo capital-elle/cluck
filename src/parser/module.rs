@@ -148,7 +148,7 @@ impl Parser<'_> {
                 }
                 break;
             }
-            match parse_routine(self) {
+            match self.within(&name, parse_routine) {
                 Ok(routine) => {
                     if let Some(cluster) = &mut cluster {
                         cluster.routines.push(routine);
@@ -388,7 +388,7 @@ fn parse_routine_parts(
     let restrictions = parse_where(parser.ts)?;
     parser.ts.skip_semi();
 
-    let body = parse_routine_body(parser)?;
+    let body = parser.within(name, parse_routine_body)?;
 
     parse_end_name(parser.ts, name)?;
     Ok(RoutineParts {

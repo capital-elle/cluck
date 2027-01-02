@@ -1,0 +1,70 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/missing_end_names.clu
+---
+src: |
+  count = proc ()
+      if done then return end
+      count = count + 1
+  end count
+
+  compute = proc ()
+      if ok then
+          x: int := 1
+  end comput
+  helper = proc ()
+      helper
+  end helper
+
+  forgot_parens = proc ()
+      if ok then x := 1 end
+      helper
+  end forgot_parens
+
+  box = cluster is fill, drain
+      rep = int
+      fill = proc ()
+          while true do
+              x := 1
+      end fil
+      drain = proc ()
+          while true do
+              x := 1
+      end drian
+  end box
+
+  jar = cluster is open
+      rep = int
+      open = proc ()
+          while true do
+              x := 1
+  end jar
+
+  same = cluster is same
+      rep = int
+      same = proc ()
+          if true then x := 1 end
+          helper
+      end same
+  end same
+
+  last = proc ()
+      begin
+          x := 1
+  end lost
+err: |
+  parse failed: equates must appear at the start of a body at line 3, columns 5-10
+  missing 'end' for 'if' on line 7 at line 9, columns 1-4
+  mismatched name at 'end': expected 'compute', got 'comput' at line 9, columns 5-11
+  parse failed: Failed to parse statement with identifier at line 11, columns 5-11
+  parse failed: Failed to parse statement with identifier at line 16, columns 5-11
+  missing 'end' for 'while' on line 22 at line 24, columns 5-8
+  mismatched name at 'end': expected 'fill', got 'fil' at line 24, columns 9-12
+  missing 'end' for 'while' on line 26 at line 28, columns 5-8
+  mismatched name at 'end': expected 'drain', got 'drian' at line 28, columns 9-14
+  missing 'end' for 'while' on line 34 at line 36, columns 1-4
+  mismatched name at 'end': expected 'open', got 'jar' at line 36, columns 5-8
+  parse failed: Failed to parse statement with identifier at line 42, columns 9-15
+  missing 'end' for 'begin' on line 47 at line 49, columns 1-4
+  mismatched name at 'end': expected 'last', got 'lost' at line 49, columns 5-9

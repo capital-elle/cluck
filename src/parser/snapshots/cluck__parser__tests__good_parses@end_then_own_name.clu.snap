@@ -1,0 +1,224 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/end_then_own_name.clu
+---
+src: |
+  fact = proc (n: int) returns (int)
+      if n <= 1 then return (1) end
+      fact(n - 1)
+      begin end fact, n := pair(n)
+      begin end fact.size := 1
+      begin end fact[1] := 2
+      begin end fact$log(n)
+      begin end fact := n
+      while false do end
+      fact: int := 1
+      return (fact)
+  end fact
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "fact",
+                  parameters: [],
+                  restrictions: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "n",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          If {
+                              condition: BinaryExp {
+                                  op: LessThanOrEqual,
+                                  left: Primary(
+                                      Identifier(
+                                          "n",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  equates: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Invocation {
+                              target: Identifier(
+                                  "fact",
+                              ),
+                              args: [
+                                  BinaryExp {
+                                      op: Sub,
+                                      left: Primary(
+                                          Identifier(
+                                              "n",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          Block(
+                              Body {
+                                  equates: [],
+                                  statements: [],
+                              },
+                          ),
+                          MultiAssignInvocation {
+                              names: [
+                                  "fact",
+                                  "n",
+                              ],
+                              target: Identifier(
+                                  "pair",
+                              ),
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "n",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Block(
+                              Body {
+                                  equates: [],
+                                  statements: [],
+                              },
+                          ),
+                          FieldUpdate {
+                              target: Identifier(
+                                  "fact",
+                              ),
+                              name: "size",
+                              value: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                          },
+                          Block(
+                              Body {
+                                  equates: [],
+                                  statements: [],
+                              },
+                          ),
+                          ElementUpdate {
+                              target: Identifier(
+                                  "fact",
+                              ),
+                              index: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              value: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                          Block(
+                              Body {
+                                  equates: [],
+                                  statements: [],
+                              },
+                          ),
+                          Invocation {
+                              target: TypeOperation {
+                                  typ: Named(
+                                      "fact",
+                                  ),
+                                  name: "log",
+                                  parameters: [],
+                              },
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "n",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Block(
+                              Body {
+                                  equates: [],
+                                  statements: [],
+                              },
+                          ),
+                          Assign {
+                              name: "fact",
+                              exp: Primary(
+                                  Identifier(
+                                      "n",
+                                  ),
+                              ),
+                          },
+                          While {
+                              condition: Primary(
+                                  BoolLiteral(
+                                      false,
+                                  ),
+                              ),
+                              body: Body {
+                                  equates: [],
+                                  statements: [],
+                              },
+                          },
+                          InitializeVariable {
+                              name: "fact",
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "fact",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

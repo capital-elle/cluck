@@ -21,6 +21,7 @@ struct Parser<'a> {
     ts: &'a mut TokenStream,
     errors: Vec<ParseError>,
     furthest_error_pos: Option<usize>,
+    open_definitions: Vec<String>,
 }
 
 impl<'a> Parser<'a> {
@@ -29,6 +30,7 @@ impl<'a> Parser<'a> {
             ts,
             errors: Vec::new(),
             furthest_error_pos: None,
+            open_definitions: Vec::new(),
         }
     }
 
@@ -37,6 +39,9 @@ impl<'a> Parser<'a> {
     }
 
     fn record(&mut self, error: ParseError) {
+        if self.at_limit() {
+            return;
+        }
         // A speculative parse can rewind the cursor before returning its error.
         // Use byte offsets for spanned input and token indices otherwise.
         let pos = match &error {
@@ -52,6 +57,59 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Run `parse` while the routine or cluster called `name` is open.
+    fn within<T>(&mut self, name: &str, parse: impl FnOnce(&mut Self) -> T) -> T {
+        self.open_definitions.push(name.to_owned());
+        let result = parse(self);
+        self.open_definitions.pop();
+        result
+    }
+
+    /// Return whether the next tokens close a routine or cluster, rather than a block.
+    fn at_definition_end(&self) -> bool {
+        let tokens = self.ts.peek_n(6);
+        let Some(name) = definition_end_name(tokens) else {
+            return false;
+        };
+        if self.open_definitions.iter().any(|open| open == name) {
+            return true;
+        }
+        // A misspelled name still closes the routine if the routine can't continue after it.
+        // `end helper end p` inside `p` is a block's end and a broken statement, so only the
+        // end of an enclosing cluster counts here.
+        let rest = without_semicolon(&tokens[2..]);
+        rest.is_empty() || starts_definition(rest) || self.closes_enclosing_definition(rest)
+    }
+
+    fn closes_enclosing_definition(&self, tokens: &[Token]) -> bool {
+        let [enclosing @ .., routine] = self.open_definitions.as_slice() else {
+            return false;
+        };
+        // A routine can share its cluster's name. The first close then belongs to the routine.
+        enclosing
+            .iter()
+            .any(|name| name != routine && closes_definition(tokens, name))
+    }
+
+    /// Consume the `end` of the block that `keyword` opened at `opened`. If the routine ends
+    /// first, report the open block and leave the routine's own `end` unread.
+    fn finish_block(
+        &mut self,
+        keyword: TokenKind,
+        opened: Option<SourceSpan>,
+    ) -> Result<(), ParseError> {
+        if self.at_definition_end() || self.ts.is_empty() || definition_header(self.ts) {
+            let error = ParseError::MissingEnd {
+                block: keyword,
+                line: opened.map(|span| span.start.line),
+            };
+            self.record(error.at(self.ts.current_span()));
+        } else {
+            self.ts.expect_next(&Token::End)?;
+        }
+        Ok(())
+    }
+
     fn finish<T>(self, value: T) -> Result<T, Vec<ParseError>> {
         if self.errors.is_empty() {
             Ok(value)
@@ -61,36 +119,56 @@ impl<'a> Parser<'a> {
     }
 }
 
-// A bare block end can be followed by a statement starting with this name.
-fn closes_definition(tokens: &[Token], name: &str) -> bool {
-    matches!(tokens, [Token::End, Token::Identifier(got), ..] if got == name)
-        && !matches!(
-            tokens,
-            [
-                _,
-                _,
-                Token::Colon
-                    | Token::Comma
-                    | Token::Assign
-                    | Token::LParen
-                    | Token::LBracket
-                    | Token::Dot
-                    | Token::Dollar
-                    | Token::Equals,
-                ..
-            ]
-        )
+/// Return the name in `end NAME`, unless the name starts a statement after a block's bare `end`.
+/// No statement is an identifier alone, so the token after the name tells the two apart.
+fn definition_end_name(tokens: &[Token]) -> Option<&str> {
+    match tokens {
+        [Token::End, Token::Identifier(_), next, ..]
+            if *next == Token::Equals || continues_statement(next) =>
+        {
+            None
+        }
+        [Token::End, Token::Identifier(name), ..] => Some(name),
+        _ => None,
+    }
 }
 
-fn definition_header(ts: &TokenStream) -> bool {
+fn without_semicolon(tokens: &[Token]) -> &[Token] {
+    tokens.strip_prefix(&[Token::Semicolon]).unwrap_or(tokens)
+}
+
+/// Return whether `token` can follow the identifier that starts a statement.
+fn continues_statement(token: &Token) -> bool {
     matches!(
-        ts.peek_n(3),
+        token,
+        Token::Colon
+            | Token::Comma
+            | Token::Assign
+            | Token::LParen
+            | Token::LBracket
+            | Token::Dot
+            | Token::Dollar
+    )
+}
+
+fn closes_definition(tokens: &[Token], name: &str) -> bool {
+    definition_end_name(tokens) == Some(name)
+}
+
+fn starts_definition(tokens: &[Token]) -> bool {
+    matches!(
+        tokens,
         [
             Token::Identifier(_),
             Token::Equals,
-            Token::Proc | Token::Iter | Token::Cluster
+            Token::Proc | Token::Iter | Token::Cluster,
+            ..
         ]
     )
+}
+
+fn definition_header(ts: &TokenStream) -> bool {
+    starts_definition(ts.peek_n(3))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,6 +232,11 @@ pub enum ParseError {
     },
     /// General parse failure.  This is a catch all for when we can't be more specific.
     ParseFailed(String),
+    /// A block was still open where its routine ended.
+    MissingEnd {
+        block: TokenKind,
+        line: Option<usize>,
+    },
     /// The name after `end` didn't match the name the block was opened with.
     EndNameMismatch {
         expected: String,
@@ -182,6 +265,10 @@ impl fmt::Display for ParseError {
                 write!(f, "unexpected token {got}, expected type specifier")
             }
             ParseError::ParseFailed(msg) => write!(f, "parse failed: {msg}"),
+            ParseError::MissingEnd { block, line } => {
+                write!(f, "missing 'end' for '{block}'")?;
+                line.map_or(Ok(()), |line| write!(f, " on line {line}"))
+            }
             ParseError::EndNameMismatch { expected, got } => write!(
                 f,
                 "mismatched name at 'end': expected '{expected}', got '{got}'"

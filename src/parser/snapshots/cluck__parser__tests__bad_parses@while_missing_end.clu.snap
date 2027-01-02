@@ -10,4 +10,4 @@ src: |
       i := i + 1
   end start_up
 err: |
-  unexpected end of file at line 5, columns 5-13
+  missing 'end' for 'while' on line 3 at line 5, columns 1-4
