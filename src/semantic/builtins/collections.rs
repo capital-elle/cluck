@@ -29,6 +29,20 @@ const fn array_op(
     }
 }
 
+const ARRAY_FILL: Operation = array_op(
+    "fill",
+    &[OpType::Int, OpType::Int, OpType::Elem], // low bound, size, element
+    &["negative_size"],
+    "CLU_RT_array_fill",
+);
+
+/// The constructor always fills one slot, so it cannot signal negative_size.
+pub static CONSTRUCTOR_FILL: Operation = Operation {
+    name: "constructor_fill",
+    signals: &[],
+    ..ARRAY_FILL
+};
+
 pub(super) static ARRAY_CREATION_OPS: &[Operation] = &[
     array_op("new", &[], &[], "CLU_RT_array_new"),
     array_op(
@@ -37,12 +51,7 @@ pub(super) static ARRAY_CREATION_OPS: &[Operation] = &[
         &[],
         "CLU_RT_array_predict",
     ),
-    array_op(
-        "fill",
-        &[OpType::Int, OpType::Int, OpType::Elem], // low bound, size, element
-        &["negative_size"],
-        "CLU_RT_array_fill",
-    ),
+    ARRAY_FILL,
     Operation {
         owner: BuiltinType::Array,
         name: "fill_copy",

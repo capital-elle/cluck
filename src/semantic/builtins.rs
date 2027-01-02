@@ -409,7 +409,9 @@ pub use aggregates::{
     ONEOF_NEW, RECORD_CONSTRUCTOR_NEW, RECORD_GET, RECORD_SET, STRUCT_CONSTRUCTOR_NEW, STRUCT_GET,
     STRUCT_REPLACE, VARIANT_NEW,
 };
-pub use collections::{ARRAY_CREATE, CONSTRUCTOR_ADDH, SEQUENCE_CONSTRUCTOR_ADDH, SEQUENCE_NEW};
+pub use collections::{
+    ARRAY_CREATE, CONSTRUCTOR_ADDH, CONSTRUCTOR_FILL, SEQUENCE_CONSTRUCTOR_ADDH, SEQUENCE_NEW,
+};
 pub(super) use dates::CLOCKS;
 
 /// The built-in types that operations belong to. A parameterised type has one entry for every
@@ -1162,7 +1164,8 @@ mod tests {
     }
 
     #[test]
-    fn lookup_cannot_find_the_constructor_append() {
+    fn lookup_cannot_find_private_array_constructor_operations() {
+        assert_eq!(lookup(&array(TypeSpec::Int), CONSTRUCTOR_FILL.name), None);
         assert_eq!(lookup(&array(TypeSpec::Int), CONSTRUCTOR_ADDH.name), None);
 
         let addh = ResolvedOp::new(&CONSTRUCTOR_ADDH, array(TypeSpec::Char)).unwrap();
@@ -1233,6 +1236,7 @@ mod tests {
     fn runtime_symbols_cannot_be_spelled_by_a_clu_identifier() {
         for op in table().chain([
             &CONSTRUCTOR_ADDH,
+            &CONSTRUCTOR_FILL,
             &RECORD_CONSTRUCTOR_NEW,
             &STRUCT_CONSTRUCTOR_NEW,
         ]) {

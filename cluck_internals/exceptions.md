@@ -137,7 +137,7 @@ buffer. To size it, take the largest of the following counts.
 Size a `for` statement's arguments and iterator call in the enclosing function. Size its body
 separately because it runs in another LLVM function. Code generation works out `N` over the
 desugared body, the same tree it compiles. That way the pass sees calls that desugaring adds, such
-as the `array$create` and `addh` calls an array literal turns into.
+as the one-element fill and subsequent appends for `array[int]$[low: a, b]`.
 
 Before another call can reuse the buffer, load every live result into a temporary. For
 example, assigning two results to two `any` variables may need two calls to libcluck. Load

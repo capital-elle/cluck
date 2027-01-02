@@ -70,7 +70,7 @@ res: |-
                                                               exp: Primary(
                                                                   BuiltinCall {
                                                                       op: ResolvedOp(
-                                                                          array$create,
+                                                                          array$constructor_fill,
                                                                           Array(
                                                                               Int,
                                                                           ),
@@ -84,19 +84,27 @@ res: |-
                                                                                   ),
                                                                               ),
                                                                           },
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  IntLiteral(
+                                                                                      1,
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  IntLiteral(
+                                                                                      11,
+                                                                                  ),
+                                                                              ),
+                                                                          },
                                                                       ],
                                                                   },
                                                               ),
                                                           },
                                                           rest: [
-                                                              TypedExpression {
-                                                                  typ: Int,
-                                                                  exp: Primary(
-                                                                      IntLiteral(
-                                                                          11,
-                                                                      ),
-                                                                  ),
-                                                              },
                                                               TypedExpression {
                                                                   typ: Int,
                                                                   exp: Primary(

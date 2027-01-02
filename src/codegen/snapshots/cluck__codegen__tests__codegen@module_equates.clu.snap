@@ -52,7 +52,7 @@ ir: |
   define i32 @"CLU_v1_proc_bounds$9b4cdc7b75c1d04b"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
-    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 100, i64 8)
+    %status = call i32 @CLU_RT_array_fill(ptr %buffer, i64 100, i64 1, i64 101, i64 8)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -69,7 +69,7 @@ ir: |
 
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
-    %status1 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result, i64 101)
+    %status1 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result, i64 102)
     switch i32 %status1, label %call.bad_status3 [
       i32 0, label %call.ok4
       i32 1, label %call.failure2
@@ -86,24 +86,7 @@ ir: |
 
   call.ok4:                                         ; preds = %call.ok
     %result6 = load ptr, ptr %buffer, align 8
-    %status7 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result6, i64 102)
-    switch i32 %status7, label %call.bad_status9 [
-      i32 0, label %call.ok10
-      i32 1, label %call.failure8
-    ]
-
-  call.failure8:                                    ; preds = %call.ok4
-    %message11 = load ptr, ptr %buffer, align 8
-    store ptr %message11, ptr %out, align 8
-    ret i32 1
-
-  call.bad_status9:                                 ; preds = %call.ok4
-    call void @CLU_RT_bad_status(i32 %status7)
-    unreachable
-
-  call.ok10:                                        ; preds = %call.ok4
-    %result12 = load ptr, ptr %buffer, align 8
-    store ptr %result12, ptr %out, align 8
+    store ptr %result6, ptr %out, align 8
     ret i32 0
   }
 
@@ -167,7 +150,7 @@ ir: |
     ret i32 %status
   }
 
-  declare i32 @CLU_RT_array_create(ptr, i64, i64)
+  declare i32 @CLU_RT_array_fill(ptr, i64, i64, i64, i64)
 
   declare void @CLU_RT_bad_status(i32)
 

@@ -354,9 +354,10 @@ returns `CLU_FAILURE`. Dispatch it to the handler for the conversion site.
   `up` only changes a value's type, so a conversion under it waits too. With `rep = any`, that
   covers a `cvt` result as well as a written `up(3)`, including one that then becomes an `any`.
   For multiple results, load all live slots before a boxing call reuses the scratch buffer.
-- Array and sequence constructors follow the `create` or `new` and append calls in
-  `src/semantic/desugar.rs`. Evaluate and convert one element at a time. A failed append
-  or conversion skips the remaining elements. Record and structure constructors evaluate
+- Array and sequence constructors evaluate and convert one element at a time. A nonempty
+  array with an explicit low bound starts with a one-element fill. Other arrays start with
+  `create` and sequences start with `new`. Append the remaining elements in order. A failed
+  call or conversion skips the remaining elements. Record and structure constructors evaluate
   once per field name in source order, even for grouped fields (§10.6). Convert the results
   before storing them in canonical field order.
 - Boxing for a declared `yield` happens in the iterator before it calls the body. Boxing for
