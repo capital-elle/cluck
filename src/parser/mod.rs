@@ -357,7 +357,8 @@ mod tests {
         ] {
             let mut stream = spanned_stream(source);
             assert!(
-                super::module::parse_proc(&mut stream, "p".into()).is_err(),
+                super::module::parse_proc(&mut super::Parser::new(&mut stream), "p".into())
+                    .is_err(),
                 "{source}"
             );
             assert_eq!(stream.peek(), Some(&rejected), "{source}");

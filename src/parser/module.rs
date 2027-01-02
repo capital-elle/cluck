@@ -3,7 +3,7 @@
 use crate::lex::{Token, TokenStream, token::TokenKind};
 
 use super::{
-    ListDelimiter, ParseError, SyntaxExpectation,
+    ListDelimiter, ParseError, Parser, SyntaxExpectation,
     ast::{self, Module},
     body::{parse_own_vars, parse_routine_body},
     cover,
@@ -15,7 +15,7 @@ use super::{
 
 /// Parse all definitions, returning a tree only for a syntax-clean file.
 pub fn parse_module(ts: &mut TokenStream) -> Result<Module, Vec<ParseError>> {
-    let mut parser = super::Parser::new(ts);
+    let mut parser = Parser::new(ts);
     let mut module = Module {
         equates: vec![],
         components: vec![],
@@ -49,7 +49,7 @@ fn parse_group(ts: &mut TokenStream, module: &mut Module) -> Result<(), ParseErr
     Ok(())
 }
 
-impl super::Parser<'_> {
+impl Parser<'_> {
     fn parse_item(&mut self, module: &mut Module) -> Result<(), ParseError> {
         let ts = &mut *self.ts;
         let span = ts.current_span();
@@ -73,9 +73,9 @@ impl super::Parser<'_> {
         let name = parse_identifier(ts)?;
         ts.advance();
         let item = if ts.eat_if(&Token::Proc) {
-            ast::TopLevelItem::Procedure(parse_proc(ts, name)?)
+            ast::TopLevelItem::Procedure(parse_proc(self, name)?)
         } else if ts.eat_if(&Token::Iter) {
-            ast::TopLevelItem::Iterator(parse_iter(ts, name)?)
+            ast::TopLevelItem::Iterator(parse_iter(self, name)?)
         } else if ts.eat_if(&Token::Cluster) {
             let Some(cluster) = self.parse_cluster(name) else {
                 return Ok(());
@@ -115,7 +115,7 @@ impl super::Parser<'_> {
 
     fn parse_cluster(&mut self, name: String) -> Option<ast::Cluster> {
         let start = self.ts.position() - 1;
-        let mut cluster = match parse_cluster_heading(self.ts, &name) {
+        let mut cluster = match parse_cluster_heading(self, &name) {
             Ok(cluster) => Some(cluster),
             Err(error) => {
                 self.recover(error, start, Some(&name));
@@ -148,7 +148,7 @@ impl super::Parser<'_> {
                 }
                 break;
             }
-            match parse_routine(self.ts) {
+            match parse_routine(self) {
                 Ok(routine) => {
                     if let Some(cluster) = &mut cluster {
                         cluster.routines.push(routine);
@@ -188,39 +188,39 @@ pub(super) fn later_cluster_end(ts: &TokenStream, name: &str) -> bool {
     false
 }
 
-fn parse_routine(ts: &mut TokenStream) -> Result<ast::Spanned<ast::Routine>, ParseError> {
-    let routine_span = ts.current_span();
-    let routine_name = parse_identifier(ts)?;
-    ts.expect_next(&Token::Equals)?;
-    let routine = if ts.eat_if(&Token::Proc) {
-        ast::Routine::Procedure(parse_proc(ts, routine_name)?)
-    } else if ts.eat_if(&Token::Iter) {
-        ast::Routine::Iterator(parse_iter(ts, routine_name)?)
+fn parse_routine(parser: &mut Parser) -> Result<ast::Spanned<ast::Routine>, ParseError> {
+    let routine_span = parser.ts.current_span();
+    let routine_name = parse_identifier(parser.ts)?;
+    parser.ts.expect_next(&Token::Equals)?;
+    let routine = if parser.ts.eat_if(&Token::Proc) {
+        ast::Routine::Procedure(parse_proc(parser, routine_name)?)
+    } else if parser.ts.eat_if(&Token::Iter) {
+        ast::Routine::Iterator(parse_iter(parser, routine_name)?)
     } else {
-        return Err(unexpected_syntax(ts, SyntaxExpectation::ProcOrIter));
+        return Err(unexpected_syntax(parser.ts, SyntaxExpectation::ProcOrIter));
     };
     Ok(ast::Spanned::new(routine, routine_span))
 }
 
-fn parse_cluster_heading(ts: &mut TokenStream, name: &str) -> Result<ast::Cluster, ParseError> {
-    let parameters = parse_parameters(ts)?;
-    ts.expect_next(&Token::Is)?;
-    let mut operations = vec![parse_spanned_identifier(ts)?];
-    while ts.eat_if(&Token::Comma) {
-        operations.push(parse_spanned_identifier(ts)?);
+fn parse_cluster_heading(parser: &mut Parser, name: &str) -> Result<ast::Cluster, ParseError> {
+    let parameters = parse_parameters(parser.ts)?;
+    parser.ts.expect_next(&Token::Is)?;
+    let mut operations = vec![parse_spanned_identifier(parser.ts)?];
+    while parser.ts.eat_if(&Token::Comma) {
+        operations.push(parse_spanned_identifier(parser.ts)?);
     }
-    let restrictions = parse_where(ts)?;
-    ts.skip_semi();
+    let restrictions = parse_where(parser.ts)?;
+    parser.ts.skip_semi();
 
-    let mut equates = parse_equate_list(ts)?;
-    let rep_span = ts.current_span();
-    ts.expect_next(&Token::Rep)?;
-    ts.expect_next(&Token::Equals)?;
-    let rep_type = parse_typespec(ts)?;
-    let rep = ast::Spanned::new(rep_type, cover([rep_span, ts.previous_span()]));
-    ts.skip_semi();
-    equates.extend(parse_equate_list(ts)?);
-    let own_vars = parse_own_vars(ts)?;
+    let mut equates = parse_equate_list(parser.ts)?;
+    let rep_span = parser.ts.current_span();
+    parser.ts.expect_next(&Token::Rep)?;
+    parser.ts.expect_next(&Token::Equals)?;
+    let rep_type = parse_typespec(parser.ts)?;
+    let rep = ast::Spanned::new(rep_type, cover([rep_span, parser.ts.previous_span()]));
+    parser.ts.skip_semi();
+    equates.extend(parse_equate_list(parser.ts)?);
+    let own_vars = parse_own_vars(parser)?;
 
     Ok(ast::Cluster {
         name: name.to_owned(),
@@ -348,8 +348,8 @@ struct RoutineParts {
 }
 
 /// Parse a procedure definition with its signature and body (CLU §13.1).
-pub(super) fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::Procedure, ParseError> {
-    let parts = parse_routine_parts(ts, &name, &Token::Returns)?;
+pub(super) fn parse_proc(parser: &mut Parser, name: String) -> Result<ast::Procedure, ParseError> {
+    let parts = parse_routine_parts(parser, &name, &Token::Returns)?;
     Ok(ast::Procedure {
         name,
         parameters: parts.parameters,
@@ -362,8 +362,8 @@ pub(super) fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::Proc
 }
 
 /// Parse an iterator definition with its signature and body (CLU §13.2).
-fn parse_iter(ts: &mut TokenStream, name: String) -> Result<ast::Iter, ParseError> {
-    let parts = parse_routine_parts(ts, &name, &Token::Yields)?;
+fn parse_iter(parser: &mut Parser, name: String) -> Result<ast::Iter, ParseError> {
+    let parts = parse_routine_parts(parser, &name, &Token::Yields)?;
     Ok(ast::Iter {
         name,
         parameters: parts.parameters,
@@ -376,21 +376,21 @@ fn parse_iter(ts: &mut TokenStream, name: String) -> Result<ast::Iter, ParseErro
 }
 
 fn parse_routine_parts(
-    ts: &mut TokenStream,
+    parser: &mut Parser,
     name: &str,
     results_keyword: &Token,
 ) -> Result<RoutineParts, ParseError> {
-    let parameters = parse_parameters(ts)?;
-    ts.expect_next(&Token::LParen)?;
-    let arg_list = parse_optional_comma_list(ts, ListDelimiter::Paren, parse_decl)?;
+    let parameters = parse_parameters(parser.ts)?;
+    parser.ts.expect_next(&Token::LParen)?;
+    let arg_list = parse_optional_comma_list(parser.ts, ListDelimiter::Paren, parse_decl)?;
 
-    let (results, signals) = parse_outputs(ts, results_keyword)?;
-    let restrictions = parse_where(ts)?;
-    ts.skip_semi();
+    let (results, signals) = parse_outputs(parser.ts, results_keyword)?;
+    let restrictions = parse_where(parser.ts)?;
+    parser.ts.skip_semi();
 
-    let body = parse_routine_body(ts)?;
+    let body = parse_routine_body(parser)?;
 
-    parse_end_name(ts, name)?;
+    parse_end_name(parser.ts, name)?;
     Ok(RoutineParts {
         parameters,
         restrictions,
