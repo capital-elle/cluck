@@ -1,0 +1,18 @@
+p = proc ()
+    x := 1 + * f(1 + )
+    a, b := )
+    big: int = b
+    return (1 + ); work(*)
+    own n: int := 0
+    x: record[a: *, b: int] := r
+    y := point${x: 1,}
+    z := )
+end p
+
+nested = proc ()
+    begin
+        limit = ); k = 2
+        x := * except when bad: return (1 + ) end
+    end
+    y := )
+end nested

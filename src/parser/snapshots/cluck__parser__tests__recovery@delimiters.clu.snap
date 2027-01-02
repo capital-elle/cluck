@@ -1,0 +1,36 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/delimiters.clu
+---
+src: |
+  p = proc ()
+      if not empty(s) then return end
+      while a b.c do return end
+      tagcase u tag a b: return end
+      f() except when x y: return end
+      if a; then y := 1 end
+      x := a.
+      while b do y := 1 end
+      f() resignal * except when bad: return end
+  end p
+  q = proc ()
+      tagcase u a: return tag b: return end
+      f() except bad: return end
+  end q
+  s = proc ()
+      s = {t | t has a: *; b = int}
+      y := )
+  end s
+err: |
+  unexpected token empty, expected then at line 2, columns 12-17
+  unexpected token b, expected do at line 3, columns 13-14
+  unexpected token b, expected : at line 4, columns 21-22
+  unexpected token y, expected : at line 5, columns 23-24
+  unexpected token ;, expected then at line 6, columns 9-10
+  unexpected token while, expected identifier at line 8, columns 5-10
+  unexpected token *, expected identifier at line 9, columns 18-19
+  unexpected token a, expected tag at line 12, columns 15-16
+  unexpected token bad, expected end at line 13, columns 16-19
+  unexpected token *, expected type specifier at line 16, columns 23-24
+  unexpected token ), expected expression at line 17, columns 10-11

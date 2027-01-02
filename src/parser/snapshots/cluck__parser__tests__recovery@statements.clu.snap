@@ -1,0 +1,38 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/statements.clu
+---
+src: |
+  p = proc ()
+      x := 1 + * f(1 + )
+      a, b := )
+      big: int = b
+      return (1 + ); work(*)
+      own n: int := 0
+      x: record[a: *, b: int] := r
+      y := point${x: 1,}
+      z := )
+  end p
+
+  nested = proc ()
+      begin
+          limit = ); k = 2
+          x := * except when bad: return (1 + ) end
+      end
+      y := )
+  end nested
+err: |
+  unexpected token *, expected expression at line 2, columns 14-15
+  unexpected token ), expected expression at line 3, columns 13-14
+  unexpected token =, expected end at line 4, columns 14-15
+  unexpected token ), expected expression at line 5, columns 17-18
+  unexpected token *, expected expression at line 5, columns 25-26
+  parse failed: own variables must appear after the equates at the start of a routine body at line 6, columns 5-8
+  unexpected token *, expected type specifier at line 7, columns 18-19
+  unexpected token }, expected identifier at line 8, columns 22-23
+  unexpected token ), expected expression at line 9, columns 10-11
+  unexpected token ), expected expression at line 14, columns 17-18
+  unexpected token *, expected expression at line 15, columns 14-15
+  unexpected token ), expected expression at line 15, columns 45-46
+  unexpected token ), expected expression at line 17, columns 10-11

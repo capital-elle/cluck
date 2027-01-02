@@ -1,0 +1,19 @@
+arms = proc ()
+    tagcase x + tag a (x, y: int): x := *
+        tag b (v: int) y: int := )
+        others return (1 + )
+    end
+    f() except
+        when e (*, x: int): y := *
+        when bad return (1 + )
+        others (s: string) z := )
+    end
+end arms
+
+missing = proc ()
+    tagcase u
+        x := *
+        tag a: y := )
+    end
+    f() except x := * when bad: y := ) end
+end missing

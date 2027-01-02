@@ -1,0 +1,42 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/headings.clu
+---
+src: |
+  condition = proc ()
+      while x + do x := 1 end
+  end condition
+
+  loops = proc ()
+      while ready() work(+) end
+      for a: *, b: int in items() do x := ) end
+      for i in items() y := * end
+      if a return (1 + )
+      elseif (b + then z := *
+      else return
+      end except when bad: x := ) end
+  end loops
+
+  broken = proc ()
+      for i: *
+          x: int := *
+      end
+      y := )
+  end broken
+err: |
+  unexpected token do, expected expression at line 2, columns 15-17
+  unexpected token work, expected do at line 6, columns 19-23
+  unexpected token +, expected expression at line 6, columns 24-25
+  unexpected token *, expected type specifier at line 7, columns 12-13
+  unexpected token ), expected expression at line 7, columns 41-42
+  unexpected token y, expected do at line 8, columns 22-23
+  unexpected token *, expected expression at line 8, columns 27-28
+  unexpected token return, expected then at line 9, columns 10-16
+  unexpected token ), expected expression at line 9, columns 22-23
+  unexpected token then, expected expression at line 10, columns 17-21
+  unexpected token *, expected expression at line 10, columns 27-28
+  unexpected token ), expected expression at line 12, columns 31-32
+  unexpected token *, expected type specifier at line 16, columns 12-13
+  unexpected token *, expected expression at line 17, columns 19-20
+  unexpected token ), expected expression at line 19, columns 10-11

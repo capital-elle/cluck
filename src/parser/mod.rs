@@ -5,6 +5,7 @@ mod body;
 mod equate;
 mod expression;
 mod module;
+mod recovery;
 mod statement;
 mod typespec;
 
@@ -22,6 +23,7 @@ struct Parser<'a> {
     errors: Vec<ParseError>,
     furthest_error_pos: Option<usize>,
     open_definitions: Vec<String>,
+    branches: Vec<TokenKind>,
 }
 
 impl<'a> Parser<'a> {
@@ -31,6 +33,7 @@ impl<'a> Parser<'a> {
             errors: Vec::new(),
             furthest_error_pos: None,
             open_definitions: Vec::new(),
+            branches: Vec::new(),
         }
     }
 
@@ -91,14 +94,16 @@ impl<'a> Parser<'a> {
             .any(|name| name != routine && closes_definition(tokens, name))
     }
 
-    /// Consume the `end` of the block that `keyword` opened at `opened`. If the routine ends
-    /// first, report the open block and leave the routine's own `end` unread.
+    /// Consume a bare `end` or report the open block and leave the boundary for its owner.
     fn finish_block(
         &mut self,
         keyword: TokenKind,
         opened: Option<SourceSpan>,
     ) -> Result<(), ParseError> {
-        if self.at_definition_end() || self.ts.is_empty() || definition_header(self.ts) {
+        if self.at_limit() {
+            return Ok(());
+        }
+        if self.at_definition_end() || (self.at_body_end() && !self.ts.is_next(&Token::End)) {
             let error = ParseError::MissingEnd {
                 block: keyword,
                 line: opened.map(|span| span.start.line),
@@ -177,23 +182,25 @@ fn continues_statement(token: &Token) -> bool {
 /// Return whether `token` starts a statement, leaving out identifiers, which need more lookahead.
 fn starts_statement(token: &Token) -> bool {
     typespec::is_type_keyword(token)
-        || matches!(
-            token,
-            Token::If
-                | Token::While
-                | Token::For
-                | Token::Tagcase
-                | Token::Begin
-                | Token::Return
-                | Token::Yield
-                | Token::Signal
-                | Token::Exit
-                | Token::Break
-                | Token::Continue
-                | Token::Up
-                | Token::Down
-                | Token::Force
-        )
+        || statement_keyword(token)
+        || matches!(token, Token::Up | Token::Down | Token::Force)
+}
+
+fn statement_keyword(token: &Token) -> bool {
+    matches!(
+        token,
+        Token::If
+            | Token::While
+            | Token::For
+            | Token::Tagcase
+            | Token::Begin
+            | Token::Return
+            | Token::Yield
+            | Token::Signal
+            | Token::Exit
+            | Token::Break
+            | Token::Continue
+    )
 }
 
 fn closes_definition(tokens: &[Token], name: &str) -> bool {
@@ -277,7 +284,7 @@ pub enum ParseError {
     },
     /// General parse failure.  This is a catch all for when we can't be more specific.
     ParseFailed(String),
-    /// A block was still open where its routine ended.
+    /// A block was still open at an enclosing branch or definition boundary.
     MissingEnd {
         block: TokenKind,
         line: Option<usize>,
@@ -484,7 +491,6 @@ mod tests {
     #[test]
     fn parse_errors_leave_the_rejected_token_in_place() {
         for (source, rejected) in [
-            ("() if true return end end p", Token::Return),
             ("(x int)", Token::Int),
             ("(x: array[])", Token::RBracket),
             ("() end 42", Token::IntegerLiteral(42)),
@@ -497,6 +503,49 @@ mod tests {
                 "{source}"
             );
             assert_eq!(stream.peek(), Some(&rejected), "{source}");
+        }
+    }
+
+    #[test]
+    fn speculative_types_leave_existing_diagnostics_untouched() {
+        let src = ") a + 1 array[int]$new() point${x: 1,} ; )";
+        for mut stream in [
+            spanned_stream(src),
+            super::TokenStream::new(crate::lex::token::lex_src_or_die(src)),
+        ] {
+            let mut parser = super::Parser::new(&mut stream);
+            let first = super::expression::parse_expression(parser.ts).unwrap_err();
+            parser.record(first);
+            parser.ts.advance();
+            let saved = (parser.errors.clone(), parser.furthest_error_pos);
+
+            // Both type trials decline. Only the token stream is borrowed by a trial.
+            super::expression::parse_expression(parser.ts).unwrap();
+            super::expression::parse_constant(parser.ts).unwrap();
+            let start = parser.ts.position();
+            let failed = super::expression::parse_expression(parser.ts).unwrap_err();
+            assert_eq!(parser.ts.position(), start);
+            assert_eq!((parser.errors.clone(), parser.furthest_error_pos), saved);
+            parser.record(failed);
+            parser.resume(start, super::recovery::Resume::Statement);
+            assert_eq!(parser.ts.peek(), Some(&Token::RParen));
+            let last = super::expression::parse_expression(parser.ts).unwrap_err();
+            parser.record(last);
+            assert_eq!(parser.errors.len(), 3);
+        }
+    }
+
+    #[test]
+    fn nested_statements_stop_at_the_error_limit() {
+        for (last, rejected) in [("x := )", Token::RParen), ("tagcase u end;", Token::End)] {
+            let source = format!(
+                "p = proc () if a then {} {last} else return end end p",
+                "x := ) ".repeat(super::MAX_ERRORS_PER_FILE - 1)
+            );
+            let mut ts = spanned_stream(&source);
+            let errors = super::parse_module(&mut ts).unwrap_err();
+            assert_eq!(errors.len(), super::MAX_ERRORS_PER_FILE);
+            assert!(ts.is_next(&rejected), "{last}");
         }
     }
 

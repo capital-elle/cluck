@@ -1,0 +1,7 @@
+p = proc ()
+    while a do else x := 1 end
+    if a then else while b do else x := 2 end end
+    tagcase u tag a: others: begin tag b: return end end
+    f() except when bad: others: begin when worse: return end end
+    y := *
+end p

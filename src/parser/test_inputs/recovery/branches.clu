@@ -1,0 +1,28 @@
+p = proc (a, b: bool)
+    x: int
+    if a then
+        while b do
+            x := 1
+    else
+        x := 2
+    end
+    x := *
+end p
+
+nested = proc ()
+    if a then
+        if b then return else begin
+    elseif c then
+        x := )
+    end
+    tagcase u
+        tag a: f() except when bad: return
+        tag b: while c do return
+        others: y := *
+    end
+    f() except
+        when bad: begin
+        when worse: for i in items() do
+        others: z := )
+    end
+end nested

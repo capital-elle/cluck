@@ -1,0 +1,45 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/arm_headings.clu
+---
+src: |
+  arms = proc ()
+      tagcase x + tag a (x, y: int): x := *
+          tag b (v: int) y: int := )
+          others return (1 + )
+      end
+      f() except
+          when e (*, x: int): y := *
+          when bad return (1 + )
+          others (s: string) z := )
+      end
+  end arms
+
+  missing = proc ()
+      tagcase u
+          x := *
+          tag a: y := )
+      end
+      f() except x := * when bad: y := ) end
+  end missing
+err: |
+  unexpected token tag, expected expression at line 2, columns 17-20
+  unexpected token ,, expected : at line 2, columns 25-26
+  unexpected token *, expected expression at line 2, columns 41-42
+  unexpected token y, expected : at line 3, columns 24-25
+  unexpected token ), expected expression at line 3, columns 34-35
+  unexpected token return, expected : at line 4, columns 16-22
+  unexpected token ), expected expression at line 4, columns 28-29
+  unexpected token ,, expected ) at line 7, columns 18-19
+  unexpected token *, expected expression at line 7, columns 34-35
+  unexpected token return, expected : at line 8, columns 18-24
+  unexpected token ), expected expression at line 8, columns 30-31
+  unexpected token z, expected : at line 9, columns 28-29
+  unexpected token ), expected expression at line 9, columns 33-34
+  unexpected token x, expected tag at line 15, columns 9-10
+  unexpected token *, expected expression at line 15, columns 14-15
+  unexpected token ), expected expression at line 16, columns 21-22
+  unexpected token x, expected end at line 18, columns 16-17
+  unexpected token *, expected expression at line 18, columns 21-22
+  unexpected token ), expected expression at line 18, columns 38-39

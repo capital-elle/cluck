@@ -12,8 +12,24 @@ src: |
   s = proc ()
       if true return end
   end s
+
+  declaration = proc ()
+      x:
+  following = proc ()
+      y := *
+  end following
+
+  heading = proc ()
+      if a +
+  next = iter ()
+      yield (1 + )
+  end next
 err: |
   unexpected token proc, expected expression at line 2, columns 19-23
   unexpected token ), expected expression at line 3, columns 15-16
   unexpected token s, expected end at line 6, columns 1-2
   unexpected token return, expected then at line 7, columns 13-19
+  unexpected token =, expected end at line 12, columns 11-12
+  unexpected token *, expected expression at line 13, columns 10-11
+  unexpected token iter, expected expression at line 18, columns 8-12
+  unexpected token ), expected expression at line 19, columns 16-17
