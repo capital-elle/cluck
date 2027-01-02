@@ -1,0 +1,65 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/unmatched_end.clu
+---
+src: |
+  extra = proc ()
+      x: int := 1 end
+      y: int := 2
+      if true then x := 2 end
+      end
+      return
+  end extra
+
+  before_statements = proc ()
+      end
+      while true do break end end
+      array[int]$addh(a, 1)
+      begin end end
+      before_statements()
+      end end
+  end before_statements
+
+  semicolons = proc (x: cvt)
+      end; x := 1
+      end; down(x)[1] := 0
+      end up(x).size := 1
+      end force[int](x)
+      end;
+  end semicolons
+
+  box = cluster is fill, drain
+      rep = int
+      fill = proc ()
+          if true then x := 1 end end
+      end fill
+      drain = proc ()
+          x := 1
+      end
+  end box
+
+  unnamed = proc ()
+      x := 1
+  end
+  t = int
+  after = proc ()
+      x: int := *
+  end after
+err: |
+  unmatched 'end': no block is open at line 2, columns 17-20
+  unmatched 'end': no block is open at line 5, columns 5-8
+  unmatched 'end': no block is open at line 10, columns 5-8
+  unmatched 'end': no block is open at line 11, columns 29-32
+  unmatched 'end': no block is open at line 13, columns 15-18
+  unmatched 'end': no block is open at line 15, columns 5-8
+  unmatched 'end': no block is open at line 15, columns 9-12
+  unmatched 'end': no block is open at line 19, columns 5-8
+  unmatched 'end': no block is open at line 20, columns 5-8
+  unmatched 'end': no block is open at line 21, columns 5-8
+  unmatched 'end': no block is open at line 22, columns 5-8
+  unmatched 'end': no block is open at line 23, columns 5-8
+  unmatched 'end': no block is open at line 29, columns 33-36
+  unexpected token end, expected identifier at line 34, columns 1-4
+  mismatched name at 'end': expected 'unnamed', got 't' at line 39, columns 1-2
+  unexpected token *, expected expression at line 41, columns 15-16

@@ -26,7 +26,10 @@ pub fn parse_body(parser: &mut Parser) -> Result<Body, ParseError> {
 pub fn parse_routine_body(parser: &mut Parser) -> Result<RoutineBody, ParseError> {
     let equates = parse_equate_list(parser.ts)?;
     let own_vars = parse_own_vars(parser)?;
-    let statements = parse_statements(parser)?;
+    let mut statements = parse_statements(parser)?;
+    while !parser.at_limit() && parser.skip_unmatched_end() {
+        statements.extend(parse_statements(parser)?);
+    }
     Ok(RoutineBody {
         equates,
         own_vars,

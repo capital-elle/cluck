@@ -110,6 +110,29 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Report and skip an `end` that has no open block, if the routine continues after it.
+    /// Otherwise the `end` is the routine's own, and its name is missing or wrong.
+    fn skip_unmatched_end(&mut self) -> bool {
+        let [Token::End, rest @ ..] = self.ts.peek_n(5) else {
+            return false;
+        };
+        let rest = without_semicolon(rest);
+        let continues = match rest {
+            // `end t = int` is more likely a close without its name, before a module equate.
+            [Token::Identifier(_), Token::Equals, ..] => false,
+            [Token::Identifier(_), next, ..] => continues_statement(next),
+            [Token::End, ..] => !self.closes_enclosing_definition(rest),
+            [token, ..] => starts_statement(token),
+            [] => false,
+        };
+        if continues {
+            self.record(ParseError::UnmatchedEnd.at(self.ts.current_span()));
+            self.ts.advance();
+            self.ts.skip_semi();
+        }
+        continues
+    }
+
     fn finish<T>(self, value: T) -> Result<T, Vec<ParseError>> {
         if self.errors.is_empty() {
             Ok(value)
@@ -149,6 +172,28 @@ fn continues_statement(token: &Token) -> bool {
             | Token::Dot
             | Token::Dollar
     )
+}
+
+/// Return whether `token` starts a statement, leaving out identifiers, which need more lookahead.
+fn starts_statement(token: &Token) -> bool {
+    typespec::is_type_keyword(token)
+        || matches!(
+            token,
+            Token::If
+                | Token::While
+                | Token::For
+                | Token::Tagcase
+                | Token::Begin
+                | Token::Return
+                | Token::Yield
+                | Token::Signal
+                | Token::Exit
+                | Token::Break
+                | Token::Continue
+                | Token::Up
+                | Token::Down
+                | Token::Force
+        )
 }
 
 fn closes_definition(tokens: &[Token], name: &str) -> bool {
@@ -237,6 +282,8 @@ pub enum ParseError {
         block: TokenKind,
         line: Option<usize>,
     },
+    /// An `end` inside a routine, with no block open for it to close.
+    UnmatchedEnd,
     /// The name after `end` didn't match the name the block was opened with.
     EndNameMismatch {
         expected: String,
@@ -269,6 +316,7 @@ impl fmt::Display for ParseError {
                 write!(f, "missing 'end' for '{block}'")?;
                 line.map_or(Ok(()), |line| write!(f, " on line {line}"))
             }
+            ParseError::UnmatchedEnd => write!(f, "unmatched 'end': no block is open"),
             ParseError::EndNameMismatch { expected, got } => write!(
                 f,
                 "mismatched name at 'end': expected '{expected}', got '{got}'"
@@ -522,6 +570,15 @@ mod tests {
                 }
             });
         }
+    }
+
+    #[test]
+    fn errors_within_one_routine_stop_at_the_limit() {
+        let source = format!("p = proc () {} return end p", "end ".repeat(25));
+        let mut ts = spanned_stream(&source);
+        let errors = super::parse_module(&mut ts).unwrap_err();
+        assert_eq!(errors.len(), super::MAX_ERRORS_PER_FILE);
+        assert!(ts.is_next(&Token::End), "parsing continued past the limit");
     }
 
     #[test]
