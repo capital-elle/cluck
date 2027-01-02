@@ -19,7 +19,7 @@ use super::typespec::MachineType;
 use super::{CodeGen, CodeGenContext, to_call_arg};
 use crate::parser::ast;
 use crate::semantic::builtins::{
-    BuiltinType, Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn,
+    BoolOp, BuiltinType, Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn,
 };
 use crate::semantic::sem_tree::{ExceptionSpec, Expression, Primary, TypeSpec, TypedExpression};
 
@@ -49,7 +49,7 @@ pub fn codegen_builtin_call<'ctx>(
         }
     }
     if let [first, rest @ ..] = cur_args {
-        check_component_args(cur_op, first, rest, context)?;
+        check_builtin_args(cur_op, first, rest, context)?;
     }
     let evaluate = |args| -> Result<Vec<_>, CodeGenError> {
         let values = evaluate_all(args, context)?.into_iter();
@@ -57,7 +57,7 @@ pub fn codegen_builtin_call<'ctx>(
     };
     let mut result = emit_builtin(cur_op, &evaluate(cur_args)?, context)?;
     while let Some((outer_op, first, rest)) = chain.pop() {
-        check_component_args(outer_op, first, rest, context)?;
+        check_builtin_args(outer_op, first, rest, context)?;
         let mut outer_vals = vec![result];
         outer_vals.extend(evaluate(rest)?);
         result = emit_builtin(outer_op, &outer_vals, context)?;
@@ -65,15 +65,21 @@ pub fn codegen_builtin_call<'ctx>(
     Ok(result)
 }
 
-/// Ensure a compound operation's arguments match its semantic signature in both their
-/// `TypedExpression` annotations and the actual semantic types produced by their expressions,
-/// since distinct object layouts all lower to opaque LLVM pointers.
-fn check_component_args(
+/// Check types before lowering erases distinctions such as bool vs null or compound layouts.
+fn check_builtin_args(
     op: &ResolvedOp,
     receiver: &TypedExpression,
     rest: &[TypedExpression],
     context: &CodeGenContext<'_>,
 ) -> Result<(), CodeGenError> {
+    if matches!(
+        op.op().implementation,
+        Implementation::Inline(InlineOp::Bool(BoolOp::Not))
+    ) && (receiver.typ != TypeSpec::Bool
+        || actual_expression_type(receiver, context)? != TypeSpec::Bool)
+    {
+        return Err(CodeGenError::UnsupportedType);
+    }
     if !is_compound_op(op) {
         return Ok(());
     }
