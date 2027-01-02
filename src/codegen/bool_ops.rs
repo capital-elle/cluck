@@ -12,6 +12,11 @@ pub fn emit_bool_op<'ctx>(
     args: &[AnyValueEnum<'ctx>],
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    for arg in args {
+        if !matches!(arg, AnyValueEnum::IntValue(value) if value.get_type().get_bit_width() == 1) {
+            return Err(CodeGenError::UnsupportedType);
+        }
+    }
     let builder = &context.builder;
     let arg = |i: usize| args[i].into_int_value();
     let result = match op {

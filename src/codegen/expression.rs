@@ -337,6 +337,39 @@ mod tests {
     }
 
     #[test]
+    fn boolean_not_rejects_non_boolean_operands() {
+        let llvm = Context::create();
+        let ctx = snapshot_codegen_context(&llvm, "test");
+        let function = ctx
+            .module
+            .add_function("f", llvm.void_type().fn_type(&[], false), None);
+        ctx.builder
+            .position_at_end(llvm.append_basic_block(function, "entry"));
+
+        let bad_copy = Primary::BuiltinCall {
+            op: crate::semantic::builtins::lookup(&TypeSpec::Bool, "copy").unwrap(),
+            args: vec![int_lit(5)],
+        };
+        for operand in [
+            int_lit(5),
+            typed(TypeSpec::Bool, Expression::Primary(bad_copy)),
+            typed(TypeSpec::Null, Expression::Primary(Primary::Nil)),
+            typed(TypeSpec::Bool, Expression::Primary(Primary::Nil)),
+            typed(TypeSpec::Bool, int_lit(5).exp),
+            typed(TypeSpec::Int, bool_lit(true).exp),
+        ] {
+            let call = Primary::BuiltinCall {
+                op: crate::semantic::builtins::lookup(&TypeSpec::Bool, "not").unwrap(),
+                args: vec![operand],
+            };
+            assert_eq!(
+                call.codegen(&ctx).unwrap_err(),
+                CodeGenError::UnsupportedType
+            );
+        }
+    }
+
+    #[test]
     fn undesugared_operators_are_rejected_by_codegen() {
         let unary = typed(
             TypeSpec::Bool,
