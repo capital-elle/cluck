@@ -1,0 +1,8 @@
+f = proc(a: int) returns (int)
+    return (a)
+end f
+
+start_up = proc() returns (int)
+    f: int := 10
+    return (f(2))
+end start_up
