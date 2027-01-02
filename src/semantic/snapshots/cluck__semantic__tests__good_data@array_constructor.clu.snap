@@ -100,60 +100,51 @@ res: |-
                                       Int,
                                   ),
                                   exp: Primary(
-                                      ChainedCall {
+                                      BuiltinCall {
                                           op: ResolvedOp(
-                                              array$constructor_addh,
+                                              array$constructor_fill,
                                               Array(
                                                   Int,
                                               ),
                                           ),
-                                          first: TypedExpression {
-                                              typ: Array(
-                                                  Int,
-                                              ),
-                                              exp: Primary(
-                                                  BuiltinCall {
-                                                      op: ResolvedOp(
-                                                          array$create,
-                                                          Array(
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$add,
                                                               Int,
                                                           ),
-                                                      ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  BuiltinCall {
-                                                                      op: ResolvedOp(
-                                                                          int$add,
-                                                                          Int,
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
                                                                       ),
-                                                                      args: [
-                                                                          TypedExpression {
-                                                                              typ: Int,
-                                                                              exp: Primary(
-                                                                                  IntLiteral(
-                                                                                      1,
-                                                                                  ),
-                                                                              ),
-                                                                          },
-                                                                          TypedExpression {
-                                                                              typ: Int,
-                                                                              exp: Primary(
-                                                                                  IntLiteral(
-                                                                                      4,
-                                                                                  ),
-                                                                              ),
-                                                                          },
-                                                                      ],
-                                                                  },
-                                                              ),
-                                                          },
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                          rest: [
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          4,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
                                               TypedExpression {
                                                   typ: Int,
                                                   exp: Primary(

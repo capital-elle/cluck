@@ -534,3 +534,24 @@ fn runtime_array_and_sequence_signals_are_caught_by_when() {
          sequence$subseq:bounds\n"
     );
 }
+
+#[test]
+fn array_constructor_does_not_introduce_a_negative_size_signal() {
+    let (stdout, code) = build_and_run(
+        "check = proc (n: int) signals (negative_size(int))
+             if n < 0 then signal negative_size(n) end
+         end check
+
+         start_up = proc () returns (int)
+             begin
+                 a: array[int] := array[int]$[0: -3]
+                 check(a[0])
+             end except when negative_size (n: int):
+                 stream$putl(stream$primary_output(), int$unparse(n))
+             end
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "-3\n");
+    assert_eq!(code, Some(0));
+}

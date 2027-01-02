@@ -180,7 +180,7 @@ ir: |
     br label %whilecond
 
   whileexit:                                        ; preds = %add.overflow.ok
-    %status22 = call i32 @CLU_RT_array_create(ptr %buffer, i64 -3, i64 8)
+    %status22 = call i32 @CLU_RT_array_fill(ptr %buffer, i64 -3, i64 1, i64 5, i64 8)
     switch i32 %status22, label %call.bad_status24 [
       i32 0, label %call.ok25
       i32 1, label %call.failure23
@@ -197,7 +197,7 @@ ir: |
 
   call.ok25:                                        ; preds = %whileexit
     %result27 = load ptr, ptr %buffer, align 8
-    %status28 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result27, i64 5)
+    %status28 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result27, i64 1)
     switch i32 %status28, label %call.bad_status30 [
       i32 0, label %call.ok31
       i32 1, label %call.failure29
@@ -214,7 +214,7 @@ ir: |
 
   call.ok31:                                        ; preds = %call.ok25
     %result33 = load ptr, ptr %buffer, align 8
-    %status34 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result33, i64 1)
+    %status34 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result33, i64 -3)
     switch i32 %status34, label %call.bad_status36 [
       i32 0, label %call.ok37
       i32 1, label %call.failure35
@@ -231,7 +231,8 @@ ir: |
 
   call.ok37:                                        ; preds = %call.ok31
     %result39 = load ptr, ptr %buffer, align 8
-    %status40 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result39, i64 -3)
+    store ptr %result39, ptr %a, align 8
+    %status40 = call i32 @"CLU_v1_proc_use$f78a5310f64adecf"(ptr %buffer, i64 2)
     switch i32 %status40, label %call.bad_status42 [
       i32 0, label %call.ok43
       i32 1, label %call.failure41
@@ -247,28 +248,10 @@ ir: |
     unreachable
 
   call.ok43:                                        ; preds = %call.ok37
-    %result45 = load ptr, ptr %buffer, align 8
-    store ptr %result45, ptr %a, align 8
-    %status46 = call i32 @"CLU_v1_proc_use$f78a5310f64adecf"(ptr %buffer, i64 2)
-    switch i32 %status46, label %call.bad_status48 [
-      i32 0, label %call.ok49
-      i32 1, label %call.failure47
-    ]
-
-  call.failure47:                                   ; preds = %call.ok43
-    %message50 = load ptr, ptr %buffer, align 8
-    store ptr %message50, ptr %out, align 8
-    ret i32 1
-
-  call.bad_status48:                                ; preds = %call.ok43
-    call void @CLU_RT_bad_status(i32 %status46)
-    unreachable
-
-  call.ok49:                                        ; preds = %call.ok43
-    %result51 = load i64, ptr %buffer, align 8
-    store i64 %result51, ptr %i, align 8
-    %i52 = load i64, ptr %i, align 8
-    store i64 %i52, ptr %out, align 8
+    %result45 = load i64, ptr %buffer, align 8
+    store i64 %result45, ptr %i, align 8
+    %i46 = load i64, ptr %i, align 8
+    store i64 %i46, ptr %out, align 8
     ret i32 0
   }
 
@@ -290,7 +273,7 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  declare i32 @CLU_RT_array_create(ptr, i64, i64)
+  declare i32 @CLU_RT_array_fill(ptr, i64, i64, i64, i64)
 
   declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
 

@@ -103,7 +103,7 @@ ir: |
     ret i32 1
 
   add.overflow.ok:                                  ; preds = %entry
-    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 %add.result, i64 8)
+    %status = call i32 @CLU_RT_array_fill(ptr %buffer, i64 %add.result, i64 1, i64 10, i64 8)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -120,24 +120,7 @@ ir: |
 
   call.ok:                                          ; preds = %add.overflow.ok
     %result = load ptr, ptr %buffer, align 8
-    %status3 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result, i64 10)
-    switch i32 %status3, label %call.bad_status5 [
-      i32 0, label %call.ok6
-      i32 1, label %call.failure4
-    ]
-
-  call.failure4:                                    ; preds = %call.ok
-    %message7 = load ptr, ptr %buffer, align 8
-    store ptr %message7, ptr %out, align 8
-    ret i32 1
-
-  call.bad_status5:                                 ; preds = %call.ok
-    call void @CLU_RT_bad_status(i32 %status3)
-    unreachable
-
-  call.ok6:                                         ; preds = %call.ok
-    %result8 = load ptr, ptr %buffer, align 8
-    store ptr %result8, ptr %out, align 8
+    store ptr %result, ptr %out, align 8
     ret i32 0
   }
 
@@ -179,6 +162,8 @@ ir: |
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  declare i32 @CLU_RT_array_fill(ptr, i64, i64, i64, i64)
 
   define private i32 @"CLU_v1_proc_with_low_bound$046ea9378b113b62.word"(ptr %out, ptr %inst, i64 %word) {
   entry:

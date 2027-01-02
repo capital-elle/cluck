@@ -775,39 +775,30 @@ res: |-
                                       Int,
                                   ),
                                   exp: Primary(
-                                      ChainedCall {
+                                      BuiltinCall {
                                           op: ResolvedOp(
-                                              array$constructor_addh,
+                                              array$constructor_fill,
                                               Array(
                                                   Int,
                                               ),
                                           ),
-                                          first: TypedExpression {
-                                              typ: Array(
-                                                  Int,
-                                              ),
-                                              exp: Primary(
-                                                  BuiltinCall {
-                                                      op: ResolvedOp(
-                                                          array$create,
-                                                          Array(
-                                                              Int,
-                                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          4611686018427387904,
                                                       ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  IntLiteral(
-                                                                      4611686018427387904,
-                                                                  ),
-                                                              ),
-                                                          },
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                          rest: [
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
                                               TypedExpression {
                                                   typ: Int,
                                                   exp: Primary(

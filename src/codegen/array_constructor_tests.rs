@@ -17,10 +17,22 @@ use crate::testing::utils::{
 /// One call that a compiled program made into the mock runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Call {
-    Create { low: i64, elem_size: i64 },
-    Addh { array: usize, element: u64 },
+    Create {
+        low: i64,
+        elem_size: i64,
+    },
+    Fill {
+        low: i64,
+        size: i64,
+        element: u64,
+        elem_size: i64,
+    },
+    Addh {
+        array: usize,
+        element: u64,
+    },
 }
-use Call::{Addh, Create};
+use Call::{Addh, Create, Fill};
 
 thread_local! {
     // Thread local because the tests run in parallel and JIT code runs on the calling thread.
@@ -34,15 +46,35 @@ thread_local! {
 ///
 /// `out` must point to an outcome buffer, as it does when compiled code calls this.
 unsafe extern "C" fn mock_create(out: *mut usize, low: i64, elem_size: i64) -> u32 {
-    let handle = CALLS.with_borrow_mut(|calls| {
-        calls.push(Create { low, elem_size });
-        calls
-            .iter()
-            .filter(|call| matches!(call, Create { .. }))
-            .count()
+    unsafe { out.write(record_array(Create { low, elem_size })) };
+    0
+}
+
+unsafe extern "C" fn mock_fill(
+    out: *mut usize,
+    low: i64,
+    size: i64,
+    element: u64,
+    elem_size: i64,
+) -> u32 {
+    let handle = record_array(Fill {
+        low,
+        size,
+        element,
+        elem_size,
     });
     unsafe { out.write(handle) };
     0
+}
+
+fn record_array(call: Call) -> usize {
+    CALLS.with_borrow_mut(|calls| {
+        calls.push(call);
+        calls
+            .iter()
+            .filter(|call| matches!(call, Create { .. } | Fill { .. }))
+            .count()
+    })
 }
 
 /// Mock `CLU_RT_array_constructor_addh`.
@@ -93,6 +125,7 @@ pub(super) fn run_module(module: sem_tree::Module, check: impl FnOnce(usize, &[C
     let engine = jit_engine(&codegen_ctx.module);
     let mocks = [
         ("CLU_RT_array_create", mock_create as *const () as usize),
+        ("CLU_RT_array_fill", mock_fill as *const () as usize),
         (
             "CLU_RT_array_constructor_addh",
             mock_addh as *const () as usize,
@@ -133,7 +166,7 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
     define i32 @"CLU_v1_proc_build$9b4cdc7b75c1d04b"(ptr %out) {
     entry:
       %buffer = alloca [1 x i64], align 8
-      %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 5, i64 8)
+      %status = call i32 @CLU_RT_array_fill(ptr %buffer, i64 5, i64 1, i64 10, i64 8)
       switch i32 %status, label %call.bad_status [
         i32 0, label %call.ok
         i32 1, label %call.failure
@@ -150,7 +183,7 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
 
     call.ok:                                          ; preds = %entry
       %result = load ptr, ptr %buffer, align 8
-      %status1 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result, i64 10)
+      %status1 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result, i64 20)
       switch i32 %status1, label %call.bad_status3 [
         i32 0, label %call.ok4
         i32 1, label %call.failure2
@@ -167,28 +200,11 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
 
     call.ok4:                                         ; preds = %call.ok
       %result6 = load ptr, ptr %buffer, align 8
-      %status7 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result6, i64 20)
-      switch i32 %status7, label %call.bad_status9 [
-        i32 0, label %call.ok10
-        i32 1, label %call.failure8
-      ]
-
-    call.failure8:                                    ; preds = %call.ok4
-      %message11 = load ptr, ptr %buffer, align 8
-      store ptr %message11, ptr %out, align 8
-      ret i32 1
-
-    call.bad_status9:                                 ; preds = %call.ok4
-      call void @CLU_RT_bad_status(i32 %status7)
-      unreachable
-
-    call.ok10:                                        ; preds = %call.ok4
-      %result12 = load ptr, ptr %buffer, align 8
-      store ptr %result12, ptr %out, align 8
+      store ptr %result6, ptr %out, align 8
       ret i32 0
     }
 
-    declare i32 @CLU_RT_array_create(ptr, i64, i64)
+    declare i32 @CLU_RT_array_fill(ptr, i64, i64, i64, i64)
 
     declare void @CLU_RT_bad_status(i32)
 
@@ -294,13 +310,11 @@ fn computed_low_bound_and_elements_are_passed_by_value() {
             assert_eq!(
                 calls,
                 [
-                    Create {
+                    Fill {
                         low: -2,
+                        size: 1,
+                        element: 8,
                         elem_size: 8
-                    },
-                    Addh {
-                        array: 1,
-                        element: 8
                     },
                     Addh {
                         array: 1,
@@ -514,37 +528,33 @@ fn string_literals_keep_embedded_and_trailing_nul_bytes() {
 fn nested_constructors_run_inside_out_and_pass_the_inner_array() {
     run_build(
         "build = proc() returns (array[array[int]])
-             return (array[array[int]]$[9: array[int]$[1], array[int]$[2:]])
+             return (array[array[int]]$[9: array[int]$[42], array[int]$[2:]])
          end build",
         |returned, calls| {
-            assert_eq!(returned, 1);
+            assert_eq!(returned, 2);
             assert_eq!(
                 calls,
                 [
-                    // The outer array is created first since it is the innermost call of the
-                    // outer nesting, and each element is built just before it is appended.
-                    Create {
-                        low: 9,
-                        elem_size: 8
-                    },
                     Create {
                         low: 1,
                         elem_size: 8
                     },
                     Addh {
-                        array: 2,
-                        element: 1
-                    },
-                    Addh {
                         array: 1,
-                        element: 2
+                        element: 42
+                    },
+                    Fill {
+                        low: 9,
+                        size: 1,
+                        element: 1,
+                        elem_size: 8
                     },
                     Create {
                         low: 2,
                         elem_size: 8
                     },
                     Addh {
-                        array: 1,
+                        array: 2,
                         element: 3
                     },
                 ]

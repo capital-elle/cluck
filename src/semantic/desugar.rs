@@ -2,8 +2,9 @@
 //!
 //! Lowers:
 //! - Array constructors: `array[T]$[low: a, b]` becomes
-//!   `constructor_addh(constructor_addh(array[T]$create(low), a), b)`, held as one flat
+//!   `constructor_addh(constructor_fill(low, 1, a), b)`, held as one flat
 //!   `Primary::ChainedCall` so that a long constructor doesn't build a deep tree.
+//!   Empty arrays and arrays with the default low bound start with `array[T]$create`.
 //! - Sequence constructors: `sequence[T]$[a, b]` becomes the same chain, starting from
 //!   `sequence[T]$new()` and appending with the sequence constructor's own append.
 //! - Prefix and infix operators (CLU §10.7): `a + b` becomes `T$add(a, b)`, `-a` becomes
@@ -13,8 +14,8 @@
 use std::sync::Arc;
 
 use super::builtins::{
-    self, ARRAY_CREATE, CONSTRUCTOR_ADDH, Operation, ResolvedOp, SEQUENCE_CONSTRUCTOR_ADDH,
-    SEQUENCE_NEW,
+    self, ARRAY_CREATE, CONSTRUCTOR_ADDH, CONSTRUCTOR_FILL, Operation, ResolvedOp,
+    SEQUENCE_CONSTRUCTOR_ADDH, SEQUENCE_NEW,
 };
 use super::sem_tree::{
     Body, Cluster, Expression, FieldInit, Iter, IteratorTarget, Module, OthersHandler, OwnVar,
@@ -437,16 +438,26 @@ fn desugar_array_constructor(
     low_bound: Option<Box<TypedExpression>>,
     vals: Vec<TypedExpression>,
 ) -> Primary {
+    let array_type = TypeSpec::Array(Arc::new(elem_type));
+    let explicit_low = low_bound.is_some();
     let low = match low_bound {
         Some(low) => desugar_expression(*low),
         None => int_literal(DEFAULT_LOW_BOUND),
     };
-    let array_type = TypeSpec::Array(Arc::new(elem_type));
-    let create = Primary::BuiltinCall {
-        op: owner_op(&ARRAY_CREATE, &array_type),
-        args: vec![low],
+    let mut vals = vals.into_iter();
+    // An empty array at INT_MIN would have an unrepresentable high bound, INT_MIN - 1.
+    let start = if explicit_low && let Some(first) = vals.next() {
+        Primary::BuiltinCall {
+            op: owner_op(&CONSTRUCTOR_FILL, &array_type),
+            args: vec![low, int_literal(1), desugar_expression(first)],
+        }
+    } else {
+        Primary::BuiltinCall {
+            op: owner_op(&ARRAY_CREATE, &array_type),
+            args: vec![low],
+        }
     };
-    chain_appends(create, &CONSTRUCTOR_ADDH, array_type, vals)
+    chain_appends(start, &CONSTRUCTOR_ADDH, array_type, vals)
 }
 
 fn desugar_sequence_constructor(elem_type: TypeSpec, vals: Vec<TypedExpression>) -> Primary {
@@ -455,20 +466,25 @@ fn desugar_sequence_constructor(elem_type: TypeSpec, vals: Vec<TypedExpression>)
         op: owner_op(&SEQUENCE_NEW, &sequence_type),
         args: vec![],
     };
-    chain_appends(new, &SEQUENCE_CONSTRUCTOR_ADDH, sequence_type, vals)
+    chain_appends(
+        new,
+        &SEQUENCE_CONSTRUCTOR_ADDH,
+        sequence_type,
+        vals.into_iter(),
+    )
 }
 
-/// Append each of `vals` to the empty `start` with `append`, as one flat chain.
+/// Append each of `vals` to `start` with `append`, as one flat chain.
 fn chain_appends(
     start: Primary,
     append: &'static Operation,
     owner: TypeSpec,
-    vals: Vec<TypedExpression>,
+    vals: impl ExactSizeIterator<Item = TypedExpression>,
 ) -> Primary {
-    if vals.is_empty() {
+    if vals.len() == 0 {
         return start;
     }
-    let rest = desugar_expressions(vals);
+    let rest = vals.map(desugar_expression).collect();
     Primary::ChainedCall {
         op: owner_op(append, &owner),
         first: Box::new(TypedExpression {
@@ -539,8 +555,14 @@ mod tests {
             typ: typ.clone(),
             exp: Expression::Primary(Primary::ChainedCall {
                 op: owner_op(&CONSTRUCTOR_ADDH, &typ),
-                first: Box::new(create(&typ, 5)),
-                rest: vec![int_literal(10), int_literal(20)],
+                first: Box::new(TypedExpression {
+                    typ: typ.clone(),
+                    exp: Expression::Primary(Primary::BuiltinCall {
+                        op: owner_op(&CONSTRUCTOR_FILL, &typ),
+                        args: vec![int_literal(5), int_literal(1), int_literal(10)],
+                    }),
+                }),
+                rest: vec![int_literal(20)],
             }),
         };
         assert_eq!(returned_expression(&module), &chain);

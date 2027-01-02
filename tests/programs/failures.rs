@@ -424,3 +424,24 @@ fn a_stale_cluster_parameter_kind_fails_to_link_even_without_an_operation_call()
     let stderr = String::from_utf8_lossy(&built.stderr);
     assert!(stderr.contains("CLU_v1_cluster_marker"), "{stderr}");
 }
+
+#[test]
+fn arrays_require_a_representable_high_bound() {
+    for expression in [
+        "array[int]$create(min)",
+        "array[int]$[min:]",
+        "array[int]$[9223372036854775807: 1, 2]",
+    ] {
+        let output = common::build_and_run(&format!(
+            "start_up = proc ()
+                 min: int := -9223372036854775807 - 1
+                 a: array[int] := {expression}
+             end start_up\n"
+        ));
+        assert_eq!(
+            output.stderr, b"failure: high bound overflow\n",
+            "{expression}"
+        );
+        assert_eq!(output.status.code(), Some(1), "{expression}");
+    }
+}

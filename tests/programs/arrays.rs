@@ -391,3 +391,26 @@ fn array_fill_copy_preserves_low_and_copies_each_row_independently() {
     "#;
     assert_eq!(build_and_run(program).1, Some(0));
 }
+
+#[test]
+fn constructors_at_the_smallest_int_evaluate_bounds_and_elements_once_in_order() {
+    let (stdout, code) = build_and_run(
+        r#"mark = proc (label: string, value: int) returns (int)
+               stream$puts(stream$primary_output(), label)
+               return (value)
+           end mark
+
+           start_up = proc () returns (int)
+               min: int := -9223372036854775807 - 1
+               one: array[bool] := array[bool]$[min: true]
+               if array[bool]$high(one) ~= min cor ~one[min] then return (1) end
+               a: array[int] := array[int]$[mark("L", min): mark("A", 7), mark("B", 9)]
+               if array[int]$high(a) ~= min + 1 then return (2) end
+               if a[min] ~= 7 cor a[min + 1] ~= 9 then return (3) end
+               return (0)
+           end start_up
+        "#,
+    );
+    assert_eq!(stdout, "LAB");
+    assert_eq!(code, Some(0));
+}
