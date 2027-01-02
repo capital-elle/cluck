@@ -1,0 +1,20 @@
+condition = proc ()
+    while x + do x := 1 end
+end condition
+
+loops = proc ()
+    while ready() work(+) end
+    for a: *, b: int in items() do x := ) end
+    for i in items() y := * end
+    if a return (1 + )
+    elseif (b + then z := *
+    else return
+    end except when bad: x := ) end
+end loops
+
+broken = proc ()
+    for i: *
+        x: int := *
+    end
+    y := )
+end broken

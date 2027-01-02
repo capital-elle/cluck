@@ -1,17 +1,24 @@
 //! Parse bodies and routine bodies as equates, optional own variables, and statements.
 
-use crate::lex::Token;
+use crate::lex::{Token, token::TokenKind};
 
 use super::{
     ParseError, Parser,
     ast::{self, Body, RoutineBody},
-    equate::parse_equate_list,
+    equate::parse_equate,
+    recovery::Resume,
     statement::{parse_basic_statement, parse_statement},
 };
 
-/// Parse a body as its equates followed by a sequence of statements.
+pub(super) fn parse_branch_body(parser: &mut Parser, owner: TokenKind) -> Result<Body, ParseError> {
+    parser.branches.push(owner);
+    let body = parse_body(parser);
+    parser.branches.pop();
+    body
+}
+
 pub fn parse_body(parser: &mut Parser) -> Result<Body, ParseError> {
-    let equates = parse_equate_list(parser.ts)?;
+    let equates = parse_body_equates(parser);
     let statements = parse_statements(parser)?;
     Ok(Body {
         equates,
@@ -19,13 +26,37 @@ pub fn parse_body(parser: &mut Parser) -> Result<Body, ParseError> {
     })
 }
 
-/// Parse a routine body — the core of a procedure or iterator:
-/// routine_body = { equate }
-///                { own_var }
-///                { statement }
+fn parse_body_equates(parser: &mut Parser) -> Vec<ast::SpannedEquate> {
+    let mut equates = Vec::new();
+    while let [Token::Identifier(name), Token::Equals] = parser.ts.peek_n(2) {
+        if parser.at_limit() || super::definition_header(parser.ts) {
+            break;
+        }
+        let start = parser.ts.position();
+        match parse_equate(parser.ts, name.clone()) {
+            Ok(equate) => equates.push(equate),
+            Err(error) => {
+                parser.record(error);
+                parser.resume(start, Resume::Equate);
+            }
+        }
+    }
+    equates
+}
+
 pub fn parse_routine_body(parser: &mut Parser) -> Result<RoutineBody, ParseError> {
-    let equates = parse_equate_list(parser.ts)?;
-    let own_vars = parse_own_vars(parser)?;
+    let equates = parse_body_equates(parser);
+    let mut own_vars = Vec::new();
+    while !parser.at_limit() && parser.ts.is_next(&Token::Own) {
+        let start = parser.ts.position();
+        match parse_own_var(parser) {
+            Ok(var) => own_vars.push(var),
+            Err(error) => {
+                parser.record(error);
+                parser.resume(start, Resume::Statement);
+            }
+        }
+    }
     let mut statements = parse_statements(parser)?;
     while !parser.at_limit() && parser.skip_unmatched_end() {
         statements.extend(parse_statements(parser)?);
@@ -37,12 +68,21 @@ pub fn parse_routine_body(parser: &mut Parser) -> Result<RoutineBody, ParseError
     })
 }
 
-// Stops at any token that cannot start a statement (such as `end`, `else`, or EOF); the enclosing
-// construct is responsible for checking its closing delimiter and reporting EOF.
 fn parse_statements(parser: &mut Parser) -> Result<Vec<ast::SpannedStatement>, ParseError> {
     let mut statements = Vec::new();
-    while let Some(stmt) = parse_statement(parser)? {
-        statements.push(stmt);
+    while !parser.at_limit() && !parser.at_body_end() {
+        let start = parser.ts.position();
+        match parse_statement(parser) {
+            Ok(Some(stmt)) => statements.push(stmt),
+            Ok(None) => {}
+            Err(error) => {
+                parser.record(error);
+                parser.resume(start, Resume::Statement);
+            }
+        }
+    }
+    if parser.at_limit() {
+        return Err(parser.errors.last().unwrap().clone());
     }
     Ok(statements)
 }

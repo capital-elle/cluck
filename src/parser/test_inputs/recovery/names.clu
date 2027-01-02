@@ -23,3 +23,10 @@ item = cluster is item
     rep = int
     item = cluster () end item
 end item
+
+shared = cluster is shared
+    rep = int
+    shared = proc ()
+        x := )
+    end shared
+    helper = proc () end helper

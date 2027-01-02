@@ -1,0 +1,19 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/recovery/stray_branches.clu
+---
+src: |
+  p = proc ()
+      while a do else x := 1 end
+      if a then else while b do else x := 2 end end
+      tagcase u tag a: others: begin tag b: return end end
+      f() except when bad: others: begin when worse: return end end
+      y := *
+  end p
+err: |
+  unexpected token else, expected end at line 2, columns 16-20
+  unexpected token else, expected end at line 3, columns 31-35
+  unexpected token tag, expected end at line 4, columns 36-39
+  unexpected token when, expected end at line 5, columns 40-44
+  unexpected token *, expected expression at line 6, columns 10-11

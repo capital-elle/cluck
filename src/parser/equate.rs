@@ -103,7 +103,10 @@ fn resume_equates(ts: &mut TokenStream, start: usize) {
     }
 }
 
-fn parse_equate(ts: &mut TokenStream, name: String) -> Result<ast::SpannedEquate, ParseError> {
+pub(super) fn parse_equate(
+    ts: &mut TokenStream,
+    name: String,
+) -> Result<ast::SpannedEquate, ParseError> {
     let start_span = ts.current_span();
     ts.advance();
     ts.advance();
